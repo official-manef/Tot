@@ -33,3 +33,15 @@ bun -e "console.log(require('node:crypto').randomBytes(32).toString('base64url')
 - `OLLAMA_API_KEY`: ganti di env Convex. Tidak perlu deploy ulang.
 - `BYOK_ENCRYPTION_KEY`: mengganti kunci ini membuat kunci pengguna lama tidak bisa dibuka, jadi pengguna harus menyimpan ulang kuncinya. `keyVersion` disiapkan untuk rotasi bertahap.
 - `AUTH_SESSION_SECRET`: mengganti kunci ini mengeluarkan semua sesi aplikasi.
+
+## Produksi saat ini (16 Des 2026)
+
+| Bagian | Nilai |
+| --- | --- |
+| Convex | team `rahman-fakhrul`, project `tot`, deployment production `polite-llama-648` (`https://polite-llama-648.convex.cloud`) |
+| Vercel | team `manef`, project `tot`, domain `tot.manef.dev` (utama) dan `tot-lemon.vercel.app` |
+| DNS | Cloudflare `manef.dev`: CNAME `tot` ke Vercel, DNS only |
+| Google OAuth | project `tot-app`, client "Tot Web", consent screen status Testing |
+
+Vercel hanya membangun commit yang penulisnya anggota team `manef`. Commit di repo ini memakai identitas `official-manef`.
+Deploy fungsi Convex lewat MSO: koneksi `manef/convex/tot-prod` (deploy key production), operasi `convex.project.deploy`.
