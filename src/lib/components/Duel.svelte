@@ -1,0 +1,621 @@
+<script lang="ts">
+	import { flip } from 'svelte/animate';
+	import { fly, scale } from 'svelte/transition';
+	import type { Outcome } from '#lib/engine/types.ts';
+	import { tagLabel } from '#lib/content/tags.ts';
+	import { pickQuote, type Tone } from '#lib/content/quotes.ts';
+	import { ai, app, itemById, save, uid, type Stage } from '#lib/state/app.svelte.ts';
+	import { analyze, rt, toneFor } from '#lib/state/runtime.svelte.ts';
+	import { XP, award, gain } from '#lib/state/game.ts';
+	import { aiReady, splitItem } from '#lib/ai/byok.ts';
+	let { go }: { go: (s: Stage) => void } = $props();
+
+	const a = $derived(rt.engine ? analyze() : null);
+	const card = $derived(a?.next);
+	const cardKey = $derived(card ? JSON.stringify(card) + app.decisions.length : '');
+	const isCheckpoint = $derived(card ? card.kind !== 'duel' && card.kind !== 'done' : false);
+
+	let shownAt = $state(0);
+	let picked = $state<Outcome | null>(null);
+	let moves = $state<Record<string, number>>({});
+	let prev: Record<string, number> = {};
+	let breath = $state<{ tone: Tone; quote: string } | null>(null);
+	let clarify = $state<string | null>(null);
+	let renameText = $state('');
+	let parts = $state(['', '']);
+	let aiBusy = $state(false);
+	let aiErr = $state('');
+
+	$effect(() => {
+		void cardKey;
+		shownAt = performance.now();
+		picked = null;
+	});
+
+	$effect(() => {
+		if (!a) return;
+		const next: Record<string, number> = {};
+		const mv: Record<string, number> = {};
+		for (const r of a.ranking) {
+			next[r.id] = r.rank;
+			if (prev[r.id] !== undefined && prev[r.id] !== r.rank) mv[r.id] = prev[r.id] - r.rank;
+		}
+		prev = next;
+		moves = mv;
+	});
+
+	$effect(() => {
+		if (isCheckpoint) {
+			const t = toneFor('jeda');
+			breath = { tone: t.tone, quote: pickQuote(t.tone) };
+		}
+	});
+
+	function answer(outcome: Outcome) {
+		if (!card || picked || !('a' in card) || !('b' in card)) return;
+		picked = outcome;
+		const rtMs = Math.round(performance.now() - shownAt);
+		const kind = card.kind === 'duel' ? 'duel' : 'probe';
+		const c = card;
+		setTimeout(() => {
+			app.decisions.push({ a: c.a, b: c.b, outcome, rtMs, kind });
+			if (kind === 'probe') {
+				app.checkpointsDone += 1;
+				gain(XP.checkpoint);
+				if (c.kind === 'cycle') award('pelurus');
+			} else {
+				gain(XP.duel + (rtMs < 4000 ? XP.fastBonus : 0));
+			}
+			if (app.decisions.length === 1) award('pertama');
+			save();
+		}, 260);
+	}
+
+	function undo() {
+		const last = app.decisions.pop();
+		if (last?.kind === 'probe') app.checkpointsDone = Math.max(0, app.checkpointsDone - 1);
+		save();
+	}
+
+	function valuesAnswer(keepStated: boolean) {
+		if (card?.kind !== 'values') return;
+		const { statedWinner: w, statedLoser: l } = card;
+		app.values = app.values.filter((v) => !(v.winner === w && v.loser === l));
+		app.values.push(keepStated ? { winner: w, loser: l, confirmed: true } : { winner: l, loser: w, confirmed: true });
+		app.askedValues.push(`${w}>${l}`, `${l}>${w}`);
+		app.checkpointsDone += 1;
+		gain(XP.checkpoint);
+		award('nilai');
+		save();
+	}
+
+	function confirmTop(ok: boolean) {
+		app.checkpointsDone += 1;
+		if (!ok) app.extra += 5;
+		gain(XP.checkpoint);
+		if (a && a.consistency >= 0.9 && app.decisions.length >= 10) award('jujur');
+		save();
+	}
+
+	function finish() {
+		award('tuntas');
+		if (a && a.consistency >= 0.9 && app.decisions.length >= 10) award('jujur');
+		gain(XP.finishRanking);
+		go('hasil');
+	}
+
+	function more() {
+		app.extra += 5;
+		save();
+	}
+
+	function defer(id: string) {
+		const it = itemById(id);
+		if (!it) return;
+		it.active = false;
+		app.deferrals += 1;
+		clarify = null;
+		save();
+	}
+
+	function rename(id: string) {
+		const it = itemById(id);
+		const t = renameText.trim().slice(0, 120);
+		if (it && t) it.title = t;
+		clarify = null;
+		save();
+	}
+
+	function split(id: string) {
+		const it = itemById(id);
+		const ps = parts.map((p) => p.trim().slice(0, 120)).filter(Boolean);
+		if (!it || ps.length < 2) return;
+		it.active = false;
+		for (const p of ps) app.items.push({ id: uid(), title: p, tags: [...it.tags], active: true });
+		clarify = null;
+		parts = ['', ''];
+		save();
+	}
+
+	async function aiSplit(id: string) {
+		const it = itemById(id);
+		if (!it) return;
+		aiBusy = true;
+		aiErr = '';
+		try {
+			const ps = await splitItem(ai, it.title);
+			parts = [...ps];
+		} catch (e) {
+			aiErr = e instanceof Error ? e.message : String(e);
+		} finally {
+			aiBusy = false;
+		}
+	}
+
+	function openClarify(id: string) {
+		clarify = clarify === id ? null : id;
+		renameText = itemById(id)?.title ?? '';
+		parts = ['', ''];
+		aiErr = '';
+	}
+
+	function onkey(e: KeyboardEvent) {
+		if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
+		if (!card) return;
+		if (card.kind === 'duel' || card.kind === 'recheck' || card.kind === 'cycle') {
+			if (e.key === 'ArrowLeft') answer('a');
+			else if (e.key === 'ArrowRight') answer('b');
+			else if (e.key === 'ArrowDown' || e.key === '=') answer('tie');
+		}
+		if (e.key === 'z' || e.key === 'Backspace') undo();
+	}
+
+	const progress = $derived(a ? Math.min(1, a.budget.asked / Math.max(1, a.budget.planned)) : 0);
+</script>
+
+<svelte:window onkeydown={onkey} />
+
+{#if !a || !card}
+	<p class="muted">Memuat mesin hitung…</p>
+{:else}
+	<div class="layout">
+		<section class="arena">
+			<div class="meta row">
+				<span class="pill">Pertanyaan {a.budget.asked + 1}</span>
+				<span class="pill">Yakin {Math.round(a.certainty * 100)}%</span>
+				<span class="pill">Konsisten {Math.round(a.consistency * 100)}%</span>
+				<span class="spacer"></span>
+				<button class="btn ghost small" onclick={undo} disabled={!app.decisions.length}>↶ Batal</button>
+			</div>
+			<div class="track" aria-hidden="true">
+				<span style="width:{progress * 100}%"></span>
+				{#each Array.from({ length: Math.max(0, Math.floor(a.budget.planned / 5)) }) as _, k (k)}
+					<i style="left:{(((k + 1) * 5) / Math.max(1, a.budget.planned)) * 100}%"></i>
+				{/each}
+			</div>
+
+			{#key cardKey}
+				<div in:fly={{ y: 16, duration: 220 }}>
+					{#if card.kind === 'done'}
+						<div class="card done" in:scale>
+							<div class="trophy">🏆</div>
+							<h2>Selesai.</h2>
+							<p>{card.reason}</p>
+							<div class="row center">
+								<button class="btn primary" onclick={finish}>Lihat hasil</button>
+								<button class="btn" onclick={more}>Tanya 5 lagi</button>
+							</div>
+						</div>
+					{:else}
+						{#if isCheckpoint}
+							<div class="checkpoint">
+								<div class="cp-head">
+									<span class="badge">Jeda verifikasi #{app.checkpointsDone + 1}</span>
+									<span class="muted small">+{XP.checkpoint} XP</span>
+								</div>
+								{#if breath}<p class="quote q-{breath.tone}">“{breath.quote}”</p>{/if}
+								<p class="reason">
+									{#if card.kind === 'values'}
+										Di awal kamu bilang {tagLabel(card.statedWinner)} lebih utama dari {tagLabel(card.statedLoser)},
+										tapi pilihanmu sejauh ini condong ke {tagLabel(card.statedLoser)}. Mana yang mau dipakai?
+									{:else}
+										{card.reason}
+									{/if}
+								</p>
+								{#if card.kind === 'cycle'}
+									<p class="muted small">
+										Putaran: {card.cycle.map((id) => itemById(id)?.title ?? id).join(' → ')} → {itemById(card.cycle[0])
+											?.title}
+									</p>
+								{/if}
+							</div>
+						{:else}
+							<p class="ask">Mana yang lebih penting <b>sekarang</b>?</p>
+							<p class="muted small center-t">{card.reason}</p>
+						{/if}
+
+						{#if card.kind === 'duel' || card.kind === 'recheck' || card.kind === 'cycle'}
+							{@const A = itemById(card.a)}
+							{@const B = itemById(card.b)}
+							<div class="pair">
+								{#each [{ it: A, o: 'a' as const, k: '←' }, { it: B, o: 'b' as const, k: '→' }] as side (side.o)}
+									<div class="side">
+										<button
+											class="pick"
+											class:win={picked === side.o}
+											class:lose={picked && picked !== side.o && picked !== 'tie'}
+											onclick={() => answer(side.o)}
+										>
+											<span class="t">{side.it?.title}</span>
+											{#if side.it?.tags.length}
+												<span class="tg">{side.it.tags.map(tagLabel).join(' · ')}</span>
+											{/if}
+											<kbd>{side.k}</kbd>
+										</button>
+										{#if card.kind === 'duel' && side.it}
+											<button class="clar" onclick={() => openClarify(side.it!.id)}>Perlu diperjelas?</button>
+										{/if}
+									</div>
+									{#if side.o === 'a'}<span class="vs">VS</span>{/if}
+								{/each}
+							</div>
+							<div class="row center">
+								<button class="btn" class:win={picked === 'tie'} onclick={() => answer('tie')}
+									>Sama penting <kbd>↓</kbd></button
+								>
+							</div>
+						{:else if card.kind === 'values'}
+							<div class="pair">
+								<button class="pick" onclick={() => valuesAnswer(true)}>
+									<span class="t">Pegang nilaiku: {tagLabel(card.statedWinner)} dulu</span>
+									<span class="tg">Urutan akan sedikit didorong ke arah nilai ini</span>
+								</button>
+								<span class="vs">atau</span>
+								<button class="pick" onclick={() => valuesAnswer(false)}>
+									<span class="t">Pilihanku benar: {tagLabel(card.statedLoser)} dulu</span>
+									<span class="tg">Nilai awal diperbarui sesuai pilihanmu</span>
+								</button>
+							</div>
+						{:else if card.kind === 'confirm'}
+							<ol class="top">
+								{#each card.top as id (id)}<li>{itemById(id)?.title}</li>{/each}
+							</ol>
+							<div class="row center">
+								<button class="btn primary" onclick={() => confirmTop(true)}>Ya, sudah pas</button>
+								<button class="btn" onclick={() => confirmTop(false)}>Belum, tanya 5 lagi</button>
+							</div>
+						{/if}
+
+						{#if clarify}
+							{@const it = itemById(clarify)}
+							<div class="card clarify" transition:fly={{ y: -6 }}>
+								<p><b>{it?.title}</b>: apa yang membuatnya sulit dipilih?</p>
+								<div class="row">
+									<button class="btn small" onclick={() => defer(clarify!)}>Tunda dulu</button>
+									<span class="muted small">atau ubah:</span>
+									<input type="text" bind:value={renameText} aria-label="Nama baru" />
+									<button class="btn small" onclick={() => rename(clarify!)}>Simpan nama</button>
+								</div>
+								<div class="row">
+									<span class="muted small">Pecah jadi dua:</span>
+									<input type="text" bind:value={parts[0]} placeholder="Bagian 1" aria-label="Bagian 1" />
+									<input type="text" bind:value={parts[1]} placeholder="Bagian 2" aria-label="Bagian 2" />
+									{#if aiReady(ai)}
+										<button class="btn ghost small" disabled={aiBusy} onclick={() => aiSplit(clarify!)}
+											>{aiBusy ? '…' : 'Saran AI'}</button
+										>
+									{/if}
+									<button class="btn small" onclick={() => split(clarify!)}>Pecah</button>
+								</div>
+								{#if aiErr}<p class="err small">{aiErr}</p>{/if}
+							</div>
+						{/if}
+					{/if}
+				</div>
+			{/key}
+			<p class="muted small center-t keys">Keyboard: ← kiri · → kanan · ↓ sama · Z batal</p>
+		</section>
+
+		<aside class="live" aria-label="Urutan sementara">
+			<h3>Urutan sementara</h3>
+			<ol>
+				{#each a.ranking as r (r.id)}
+					<li animate:flip={{ duration: 450 }} class:top={r.rank <= app.topK}>
+						<span class="rk">{r.rank}</span>
+						<span class="nm">{itemById(r.id)?.title}</span>
+						{#if moves[r.id]}
+							{#key app.decisions.length}
+								<span class="mv" class:up={moves[r.id] > 0} class:down={moves[r.id] < 0} in:scale
+									>{moves[r.id] > 0 ? '▲' : '▼'}{Math.abs(moves[r.id])}</span
+								>
+							{/key}
+						{/if}
+						<span class="sb"><span style="width:{r.score}%"></span></span>
+					</li>
+				{/each}
+			</ol>
+			<p class="muted small">
+				{a.budget.remaining} pertanyaan tersisa dari rencana ±{Math.round(app.budgetS / 60)} menit.
+			</p>
+			{#if app.decisions.length >= 3}
+				<button class="btn small" onclick={finish}>Cukup, lihat hasil</button>
+			{/if}
+		</aside>
+	</div>
+{/if}
+
+<style>
+	.layout {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 18rem;
+		gap: 1.25rem;
+		align-items: start;
+	}
+	@media (max-width: 820px) {
+		.layout {
+			grid-template-columns: 1fr;
+		}
+	}
+	.pill {
+		background: var(--muted);
+		border-radius: 999px;
+		padding: 0.15rem 0.65rem;
+		font-size: 0.8rem;
+		font-weight: 600;
+	}
+	.track {
+		position: relative;
+		height: 0.45rem;
+		background: var(--muted);
+		border-radius: 999px;
+		margin: 0.6rem 0 1.25rem;
+	}
+	.track span {
+		display: block;
+		height: 100%;
+		background: var(--primary);
+		border-radius: 999px;
+		transition: width 300ms ease;
+	}
+	.track i {
+		position: absolute;
+		top: -2px;
+		width: 3px;
+		height: calc(100% + 4px);
+		background: var(--xp);
+		border-radius: 2px;
+	}
+	.ask {
+		text-align: center;
+		font-size: 1.15rem;
+		margin-bottom: 0.1rem;
+	}
+	.center-t {
+		text-align: center;
+	}
+	.pair {
+		display: grid;
+		grid-template-columns: 1fr auto 1fr;
+		gap: 0.75rem;
+		align-items: stretch;
+		margin: 1rem 0;
+	}
+	.side {
+		display: grid;
+		gap: 0.3rem;
+	}
+	.vs {
+		align-self: center;
+		font-weight: 900;
+		color: var(--muted-fg);
+		font-size: 0.85rem;
+	}
+	.pick {
+		display: grid;
+		gap: 0.5rem;
+		align-content: center;
+		min-height: 10rem;
+		padding: 1.25rem;
+		border-radius: 1.2rem;
+		border: 2px solid var(--border);
+		background: var(--card);
+		box-shadow: var(--shadow);
+		text-align: center;
+		transition:
+			transform 160ms ease,
+			border-color 160ms ease,
+			opacity 200ms ease;
+	}
+	.pick:hover {
+		transform: translateY(-3px) rotate(-0.4deg);
+		border-color: var(--primary);
+	}
+	.pick .t {
+		font-size: 1.15rem;
+		font-weight: 700;
+	}
+	.pick .tg {
+		color: var(--muted-fg);
+		font-size: 0.85rem;
+	}
+	.pick.win,
+	.btn.win {
+		border-color: var(--good);
+		transform: scale(1.04);
+		background: color-mix(in oklch, var(--good) 14%, var(--card));
+	}
+	.pick.lose {
+		opacity: 0.35;
+		transform: scale(0.96);
+	}
+	kbd {
+		font-family: inherit;
+		font-size: 0.7rem;
+		color: var(--muted-fg);
+	}
+	.clar {
+		background: none;
+		border: 0;
+		color: var(--muted-fg);
+		font-size: 0.8rem;
+		text-decoration: underline;
+		min-height: 2rem;
+	}
+	.center {
+		justify-content: center;
+	}
+	.checkpoint {
+		background: var(--primary-soft);
+		border-radius: var(--radius);
+		padding: 1rem 1.25rem;
+		margin-bottom: 0.5rem;
+	}
+	.cp-head {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+	}
+	.badge {
+		font-weight: 800;
+		font-size: 0.85rem;
+	}
+	.quote {
+		font-size: 1.05rem;
+		font-style: italic;
+		margin: 0.6rem 0;
+	}
+	.q-tegas {
+		font-weight: 700;
+		font-style: normal;
+	}
+	.reason {
+		margin: 0;
+		font-weight: 600;
+	}
+	.top {
+		font-size: 1.1rem;
+		font-weight: 700;
+		max-width: 28rem;
+		margin: 1rem auto;
+	}
+	.done {
+		text-align: center;
+	}
+	.trophy {
+		font-size: 3rem;
+		animation: pop 600ms ease;
+	}
+	@keyframes pop {
+		0% {
+			transform: scale(0.3) rotate(-20deg);
+		}
+		70% {
+			transform: scale(1.15) rotate(6deg);
+		}
+	}
+	.clarify {
+		display: grid;
+		gap: 0.6rem;
+	}
+	.clarify input {
+		flex: 1;
+		min-width: 8rem;
+	}
+	.err {
+		color: var(--bad);
+	}
+	.keys {
+		margin-top: 1rem;
+	}
+	.live {
+		position: sticky;
+		top: 4.5rem;
+		background: var(--card);
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		padding: 1rem;
+	}
+	.live ol {
+		list-style: none;
+		padding: 0;
+		margin: 0 0 0.75rem;
+		display: grid;
+		gap: 0.35rem;
+	}
+	.live li {
+		display: grid;
+		grid-template-columns: 1.6rem 1fr auto;
+		align-items: center;
+		gap: 0.15rem 0.4rem;
+		padding: 0.35rem 0.5rem;
+		border-radius: 0.6rem;
+		font-size: 0.9rem;
+	}
+	.live li.top {
+		background: var(--primary-soft);
+		font-weight: 600;
+	}
+	.rk {
+		font-weight: 800;
+		color: var(--muted-fg);
+	}
+	.nm {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.mv {
+		font-size: 0.75rem;
+		font-weight: 800;
+		padding: 0 0.3rem;
+		border-radius: 999px;
+	}
+	.mv.up {
+		color: var(--good);
+		animation: up 700ms ease;
+	}
+	.mv.down {
+		color: var(--bad);
+		animation: down 700ms ease;
+	}
+	@keyframes up {
+		0% {
+			transform: translateY(8px);
+			opacity: 0;
+		}
+	}
+	@keyframes down {
+		0% {
+			transform: translateY(-8px);
+			opacity: 0;
+		}
+	}
+	.sb {
+		grid-column: 2 / 4;
+		height: 0.25rem;
+		background: var(--muted);
+		border-radius: 999px;
+		overflow: hidden;
+	}
+	.sb span {
+		display: block;
+		height: 100%;
+		background: var(--primary);
+		transition: width 450ms ease;
+	}
+	@media (max-width: 560px) {
+		.pair {
+			grid-template-columns: 1fr;
+		}
+		.vs {
+			justify-self: center;
+		}
+		.pick {
+			min-height: 6.5rem;
+		}
+		kbd,
+		.keys {
+			display: none;
+		}
+	}
+</style>

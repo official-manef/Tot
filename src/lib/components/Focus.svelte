@@ -1,0 +1,530 @@
+<script lang="ts">
+	import { onDestroy } from 'svelte';
+	import { fly, scale } from 'svelte/transition';
+	import { suggestion } from '#lib/content/suggestions.ts';
+	import { pickQuote, type Tone } from '#lib/content/quotes.ts';
+	import { ai, app, dayLog, itemById, save, type Stage } from '#lib/state/app.svelte.ts';
+	import { analyze, nowHour, profileJson, rt, toneFor } from '#lib/state/runtime.svelte.ts';
+	import { XP, addWater, award, gain } from '#lib/state/game.ts';
+	import { aiReady, coach } from '#lib/ai/byok.ts';
+	import Ring from './Ring.svelte';
+	let { go }: { go: (s: Stage) => void } = $props();
+
+	const a = $derived(rt.engine ? analyze({ checkpointsDone: 1e6 }) : null);
+	const candidates = $derived(
+		a
+			? a.ranking.slice(0, app.topK).map((r) => ({ id: r.id, mu: r.mu, tags: itemById(r.id)?.tags ?? [] }))
+			: []
+	);
+	const rhythms = $derived(rt.engine ? rt.engine.rhythms() : []);
+	const preferred = $derived(app.profile.extra.rhythm || 'pomodoro');
+	const recommended = $derived.by(() => {
+		const first = app.profile.energy < 0.4 ? 'pemanasan' : preferred;
+		const second = first === 'pomodoro' ? 'deep50' : 'pomodoro';
+		return [first, second];
+	});
+	const rhythmKey = $derived(app.rhythm || recommended[0]);
+	const plan = $derived(
+		rt.engine && candidates.length
+			? rt.engine.plan({
+					ranking: candidates,
+					profile: profileJson(),
+					rhythm: rhythmKey,
+					hour: nowHour(),
+					minutesAvailable: app.minutesAvailable,
+					topK: app.topK
+				})
+			: null
+	);
+
+	let now = $state(Date.now());
+	const timer = setInterval(() => (now = Date.now()), 500);
+	onDestroy(() => clearInterval(timer));
+
+	let words = $state<{ tone: Tone; text: string; ai?: boolean } | null>(null);
+	let aiBusy = $state(false);
+	let summary = $state<string | null>(null);
+
+	const run = $derived(app.run);
+	const left = $derived(run ? Math.max(0, run.endsAt - now) : 0);
+	const frac = $derived(run && run.phase !== 'ask' ? 1 - left / (run.minutes * 60000) : 0);
+	const mmss = $derived(
+		`${String(Math.floor(left / 60000)).padStart(2, '0')}:${String(Math.floor((left % 60000) / 1000)).padStart(2, '0')}`
+	);
+
+	function speak(context: string) {
+		const t = toneFor(context);
+		words = { tone: t.tone, text: pickQuote(t.tone) };
+	}
+
+	function chime() {
+		try {
+			const ctx = new AudioContext();
+			[660, 880].forEach((f, i) => {
+				const o = ctx.createOscillator();
+				const g = ctx.createGain();
+				o.frequency.value = f;
+				g.gain.setValueAtTime(0.12, ctx.currentTime + i * 0.18);
+				g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.18 + 0.5);
+				o.connect(g).connect(ctx.destination);
+				o.start(ctx.currentTime + i * 0.18);
+				o.stop(ctx.currentTime + i * 0.18 + 0.5);
+			});
+		} catch {
+			// Audio blocked: the visual state still changes.
+		}
+		if ('Notification' in window && Notification.permission === 'granted') {
+			new Notification('Pilih Prioritas', { body: app.run?.phase === 'ask' ? 'Blok fokus selesai.' : 'Jeda selesai.' });
+		}
+	}
+
+	function startFocus(itemId: string, minutes: number, cyclesOnItem: number) {
+		const t = Date.now();
+		app.run = { itemId, phase: 'focus', startedAt: t, endsAt: t + minutes * 60000, minutes, cyclesOnItem };
+		save();
+		speak('mulai');
+		if ('Notification' in window && Notification.permission === 'default') void Notification.requestPermission();
+	}
+
+	function begin() {
+		const first = plan?.blocks.find((b) => b.kind === 'focus');
+		if (!first?.itemId) return;
+		summary = null;
+		startFocus(first.itemId, first.minutes, 0);
+	}
+
+	function completeFocus(early = false) {
+		if (!app.run || app.run.phase !== 'focus') return;
+		const mins = early ? Math.max(1, Math.round((Date.now() - app.run.startedAt) / 60000)) : app.run.minutes;
+		const d = dayLog();
+		d.cycles += 1;
+		d.minutes += mins;
+		app.run.phase = 'ask';
+		app.run.cyclesOnItem += 1;
+		gain(XP.focus);
+		award('fokus1');
+		if (d.cycles >= 4) award('fokus4');
+		save();
+		chime();
+		speak('jeda');
+	}
+
+	function skipFocus() {
+		if (!app.run) return;
+		dayLog().skipped += 1;
+		app.run.phase = 'ask';
+		save();
+		speak('gagal');
+	}
+
+	function feel(state: string) {
+		if (!app.run || !rt.engine) return;
+		const d = dayLog();
+		const adv = rt.engine.onBreak({
+			rhythm: rhythmKey,
+			itemId: app.run.itemId,
+			cyclesOnItem: app.run.cyclesOnItem,
+			cyclesToday: d.cycles,
+			minutesToday: d.minutes,
+			hour: nowHour(),
+			state,
+			waterGlasses: d.water,
+			candidates,
+			profile: profileJson()
+		});
+		if (adv.action === 'selesai') {
+			summary = adv.reason;
+			app.run = null;
+			save();
+			speak('selesai');
+			return;
+		}
+		const t = Date.now();
+		app.run = {
+			...app.run,
+			phase: 'break',
+			startedAt: t,
+			endsAt: t + adv.breakMinutes * 60000,
+			minutes: adv.breakMinutes,
+			breakKind: adv.action === 'istirahat_panjang' ? 'long_break' : 'break',
+			suggestions: adv.suggestions,
+			reason: adv.reason,
+			action: adv.action,
+			nextItem: adv.nextItem,
+			nextFocusMinutes: adv.nextFocusMinutes,
+			lastState: state
+		};
+		save();
+	}
+
+	function nextBlock(tookBreak: boolean) {
+		if (!app.run) return;
+		if (tookBreak) {
+			gain(XP.breakTaken);
+			if (app.run.breakKind === 'long_break') award('jeda');
+		}
+		const next = app.run.nextItem ?? app.run.itemId;
+		const same = next === app.run.itemId;
+		startFocus(next, app.run.nextFocusMinutes ?? plan?.rhythm.focus ?? 25, same ? app.run.cyclesOnItem : 0);
+	}
+
+	function stop() {
+		app.run = null;
+		summary = 'Sesi dihentikan. Apa pun yang sudah selesai tetap terhitung.';
+		save();
+		speak('selesai');
+	}
+
+	$effect(() => {
+		if (!run || left > 0) return;
+		if (run.phase === 'focus') completeFocus();
+		else if (run.phase === 'break' && !run.lastState?.endsWith('!')) {
+			app.run!.lastState = (run.lastState ?? '') + '!';
+			chime();
+		}
+	});
+
+	async function aiWords() {
+		if (!words) return;
+		aiBusy = true;
+		try {
+			const focus = candidates.map((c) => itemById(c.id)?.title ?? '');
+			const ctx = run?.phase === 'focus' ? 'mulai blok fokus' : 'kembali setelah jeda';
+			words = { tone: words.tone, text: await coach(ai, words.tone, focus, ctx), ai: true };
+		} catch (e) {
+			words = { tone: words.tone, text: `AI gagal: ${e instanceof Error ? e.message : e}` };
+		} finally {
+			aiBusy = false;
+		}
+	}
+
+	const today = $derived(app.days[new Date().toLocaleDateString('sv-SE')]);
+	const fmt = (m: number) => {
+		const t = new Date(Date.now() + m * 60000);
+		return t.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+	};
+</script>
+
+{#if !a || !plan}
+	<section class="stack narrow">
+		<p class="muted">Belum ada prioritas. Isi daftar dan jawab beberapa pertanyaan dulu.</p>
+		<button class="btn primary" onclick={() => go('daftar')}>Isi daftar</button>
+	</section>
+{:else if run}
+	<section class="runner">
+		{#if run.phase === 'focus'}
+			<p class="muted small">Blok fokus · {plan.rhythm.label}{run.cyclesOnItem ? ` · blok ke-${run.cyclesOnItem + 1} untuk ini` : ''}</p>
+			<h2 class="now">{itemById(run.itemId)?.title}</h2>
+			<div class="ringwrap">
+				<Ring value={frac} label="Sisa waktu {mmss}" />
+				<div class="clock" aria-live="off">{mmss}</div>
+			</div>
+			<div class="row center">
+				<button class="btn primary" onclick={() => completeFocus(true)}>Selesai lebih cepat</button>
+				<button class="btn" onclick={skipFocus}>Lewati blok</button>
+			</div>
+			<p class="muted small">Satu tab, satu tugas. Kalau ide lain muncul, catat dan kembali.</p>
+		{:else if run.phase === 'ask'}
+			<h2 class="now">Blok selesai. Gimana rasanya?</h2>
+			<p class="muted">Jawabanmu menentukan: lanjut, ganti proyek, atau istirahat lebih lama.</p>
+			<div class="feel">
+				<button onclick={() => feel('flow')}><span>🌊</span>Lagi enak</button>
+				<button onclick={() => feel('ok')}><span>🙂</span>Biasa saja</button>
+				<button onclick={() => feel('jenuh')}><span>😮‍💨</span>Jenuh</button>
+				<button onclick={() => feel('capek')}><span>🥱</span>Capek</button>
+			</div>
+		{:else}
+			<p class="muted small">{run.breakKind === 'long_break' ? 'Jeda panjang' : 'Jeda'} · {run.minutes} menit</p>
+			<h2 class="now">{left > 0 ? 'Istirahat dulu' : 'Jeda selesai'}</h2>
+			<div class="ringwrap small">
+				<Ring value={frac} size={150} stroke={10} label="Sisa jeda {mmss}" />
+				<div class="clock">{mmss}</div>
+			</div>
+			<p class="reason">{run.reason}</p>
+			<div class="sugs">
+				{#each run.suggestions ?? [] as k (k)}
+					{@const s = suggestion(k)}
+					<div class="card sug" in:fly={{ y: 10 }}>
+						<span class="ic">{s.icon}</span>
+						<div>
+							<b>{s.title}</b>
+							<p class="small muted">{s.text}</p>
+							{#if k === 'air'}<button class="btn small" onclick={addWater}>+1 gelas</button>{/if}
+						</div>
+					</div>
+				{/each}
+			</div>
+			<p>
+				Berikutnya:
+				<b>{itemById(run.nextItem ?? run.itemId)?.title}</b>
+				{#if run.action === 'ganti'}<span class="tag">ganti proyek</span>{/if}
+				· {run.nextFocusMinutes} menit
+			</p>
+			<div class="row center">
+				<button class="btn primary" onclick={() => nextBlock(left === 0)}
+					>{left > 0 ? 'Lewati jeda, mulai' : 'Mulai blok berikutnya'}</button
+				>
+				<button class="btn" onclick={stop}>Selesai untuk hari ini</button>
+			</div>
+		{/if}
+
+		{#if words}
+			<blockquote class="q q-{words.tone}" in:scale>
+				{words.text}
+				<footer class="small muted">
+					nada {words.tone}{words.ai ? ' · AI' : ''}
+					{#if aiReady(ai) && !words.ai}
+						· <button class="link" disabled={aiBusy} onclick={aiWords}>{aiBusy ? '…' : 'dorongan personal (AI)'}</button>
+					{/if}
+				</footer>
+			</blockquote>
+		{/if}
+		<p class="muted small">
+			Hari ini: {today?.cycles ?? 0} blok · {today?.minutes ?? 0} menit fokus · 💧 {today?.water ?? 0}/8
+		</p>
+	</section>
+{:else}
+	<section class="stack">
+		{#if summary}
+			<div class="card done" in:scale>
+				<div class="big">🌿</div>
+				<p><b>{summary}</b></p>
+				<p class="muted">
+					Hari ini {today?.cycles ?? 0} blok, {today?.minutes ?? 0} menit fokus, {today?.water ?? 0} gelas air.
+				</p>
+				{#if words}<p class="q q-{words.tone}">{words.text}</p>{/if}
+			</div>
+		{/if}
+		<div>
+			<h2>Atur sesi fokus</h2>
+			<p class="muted">Pilih ritme. Aturan jeda, minum, dan ganti proyek diurus otomatis, dan selalu ada alasannya.</p>
+		</div>
+		<div class="pair">
+			{#each recommended as key (key)}
+				{@const r = rhythms.find((x) => x.key === key)}
+				{#if r}
+					<button class="opt" aria-pressed={rhythmKey === key} onclick={() => ((app.rhythm = key), save())}>
+						<b>{r.label}</b><span class="small muted">{r.note}</span>
+					</button>
+				{/if}
+			{/each}
+		</div>
+		<details>
+			<summary>Ritme lain</summary>
+			<div class="chips">
+				{#each rhythms as r (r.key)}
+					<button class="chip" aria-pressed={rhythmKey === r.key} title={r.note} onclick={() => ((app.rhythm = r.key), save())}
+						>{r.label}</button
+					>
+				{/each}
+			</div>
+		</details>
+		<div>
+			<h3>Waktu yang tersedia sekarang</h3>
+			<div class="chips">
+				{#each [30, 60, 120, 180, 240] as m (m)}
+					<button class="chip" aria-pressed={app.minutesAvailable === m} onclick={() => ((app.minutesAvailable = m), save())}
+						>{m < 60 ? `${m} menit` : `${m / 60} jam`}</button
+					>
+				{/each}
+			</div>
+		</div>
+
+		<div class="card">
+			<h3>Rencana</h3>
+			{#each plan.notes as n (n)}<p class="note small">{n}</p>{/each}
+			<ol class="timeline">
+				{#each plan.blocks as b, i (i)}
+					<li class={b.kind}>
+						<span class="time">{fmt(b.startMin)}</span>
+						<span class="what">
+							{#if b.kind === 'focus'}
+								<b>{itemById(b.itemId)?.title}</b> · {b.minutes} mnt
+								<span class="small muted">— {b.reason}</span>
+							{:else}
+								{b.kind === 'long_break' ? 'Jeda panjang' : 'Jeda'} {b.minutes} mnt ·
+								{b.suggestions.map((k) => suggestion(k).icon + ' ' + suggestion(k).title).join(', ')}
+							{/if}
+						</span>
+					</li>
+				{/each}
+			</ol>
+			<p class="muted small">
+				Pembagian waktu: {plan.shares
+					.map((s) => `${itemById(s.id)?.title} ${Math.round(s.share * 100)}%`)
+					.join(' · ')}. Rencana menyesuaikan jawabanmu setelah tiap blok.
+			</p>
+		</div>
+		<div class="row">
+			<button class="btn" onclick={() => go('hasil')}>Kembali ke hasil</button>
+			<span class="spacer"></span>
+			<button class="btn primary" onclick={begin}>Mulai blok pertama</button>
+		</div>
+	</section>
+{/if}
+
+<style>
+	.narrow {
+		max-width: 40rem;
+		margin: 0 auto;
+	}
+	.runner {
+		max-width: 40rem;
+		margin: 0 auto;
+		text-align: center;
+		display: grid;
+		gap: 0.75rem;
+		justify-items: center;
+	}
+	.now {
+		font-size: 1.5rem;
+	}
+	.ringwrap {
+		position: relative;
+		display: grid;
+		place-items: center;
+	}
+	.clock {
+		position: absolute;
+		font-size: 2.6rem;
+		font-weight: 800;
+		font-variant-numeric: tabular-nums;
+	}
+	.ringwrap.small .clock {
+		font-size: 1.6rem;
+	}
+	.center {
+		justify-content: center;
+	}
+	.feel {
+		display: grid;
+		grid-template-columns: repeat(4, 1fr);
+		gap: 0.6rem;
+		width: 100%;
+	}
+	.feel button {
+		display: grid;
+		gap: 0.3rem;
+		place-items: center;
+		min-height: 6rem;
+		border-radius: 1rem;
+		border: 2px solid var(--border);
+		background: var(--card);
+		font-weight: 700;
+		transition: transform 140ms ease;
+	}
+	.feel button:hover {
+		transform: translateY(-3px);
+		border-color: var(--primary);
+	}
+	.feel span {
+		font-size: 1.8rem;
+	}
+	@media (max-width: 520px) {
+		.feel {
+			grid-template-columns: 1fr 1fr;
+		}
+	}
+	.reason {
+		font-weight: 600;
+	}
+	.sugs {
+		display: grid;
+		gap: 0.5rem;
+		width: 100%;
+		text-align: left;
+	}
+	.sug {
+		display: flex;
+		gap: 0.75rem;
+		padding: 0.8rem;
+	}
+	.sug p {
+		margin: 0.2rem 0 0.4rem;
+	}
+	.ic {
+		font-size: 1.6rem;
+	}
+	.tag {
+		background: var(--primary-soft);
+		border-radius: 999px;
+		padding: 0 0.5rem;
+		font-size: 0.8rem;
+	}
+	.q {
+		margin: 0.5rem 0;
+		font-size: 1.05rem;
+		font-style: italic;
+		max-width: 34rem;
+	}
+	.q-tegas {
+		font-style: normal;
+		font-weight: 700;
+	}
+	.link {
+		background: none;
+		border: 0;
+		text-decoration: underline;
+		color: inherit;
+		padding: 0;
+	}
+	.done {
+		text-align: center;
+	}
+	.big {
+		font-size: 2.5rem;
+	}
+	.pair {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 0.75rem;
+	}
+	.opt {
+		display: grid;
+		gap: 0.3rem;
+		text-align: left;
+		padding: 1rem;
+		border-radius: var(--radius);
+		border: 2px solid var(--border);
+		background: var(--card);
+		min-height: 6rem;
+	}
+	.opt[aria-pressed='true'] {
+		border-color: var(--primary);
+		background: var(--primary-soft);
+	}
+	details summary {
+		cursor: pointer;
+		color: var(--muted-fg);
+		margin-bottom: 0.5rem;
+	}
+	.note {
+		background: color-mix(in oklch, var(--xp) 18%, var(--card));
+		border-radius: 0.6rem;
+		padding: 0.5rem 0.75rem;
+	}
+	.timeline {
+		list-style: none;
+		padding: 0;
+		margin: 0 0 0.75rem;
+		display: grid;
+		gap: 0.25rem;
+	}
+	.timeline li {
+		display: grid;
+		grid-template-columns: 3.5rem 1fr;
+		gap: 0.5rem;
+		padding: 0.35rem 0.5rem;
+		border-left: 3px solid var(--primary);
+		font-size: 0.92rem;
+	}
+	.timeline li.break,
+	.timeline li.long_break {
+		border-left-color: var(--good);
+		color: var(--muted-fg);
+	}
+	.time {
+		font-variant-numeric: tabular-nums;
+		color: var(--muted-fg);
+	}
+</style>

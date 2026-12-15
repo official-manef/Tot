@@ -38,3 +38,7 @@ coverage
 
 /backend/target/
 /data/
+
+# Rust
+/engine/target
+/backend/target
