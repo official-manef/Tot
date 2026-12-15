@@ -357,7 +357,9 @@
 		}
 	}
 	.pill {
-		background: var(--muted);
+		font-family: var(--font-px);
+		background: var(--surface);
+		border: var(--bw2) solid var(--line);
 		border-radius: 999px;
 		padding: 0.15rem 0.65rem;
 		font-size: 0.8rem;
@@ -365,8 +367,9 @@
 	}
 	.track {
 		position: relative;
-		height: 0.45rem;
-		background: var(--muted);
+		height: 0.9rem;
+		border: var(--bw2) solid var(--line);
+		background: var(--surface);
 		border-radius: 999px;
 		margin: 0.6rem 0 1.25rem;
 	}
@@ -379,10 +382,10 @@
 	}
 	.track i {
 		position: absolute;
-		top: -2px;
+		top: 0;
 		width: 3px;
-		height: calc(100% + 4px);
-		background: var(--xp);
+		height: 100%;
+		background: var(--line);
 		border-radius: 2px;
 	}
 	.ask {
@@ -405,6 +408,7 @@
 		gap: 0.3rem;
 	}
 	.vs {
+		font-family: var(--font-px);
 		align-self: center;
 		font-weight: 900;
 		color: var(--muted-fg);
@@ -417,7 +421,7 @@
 		min-height: 10rem;
 		padding: 1.25rem;
 		border-radius: 1.2rem;
-		border: 2px solid var(--border);
+		border: var(--bw) solid var(--line);
 		background: var(--card);
 		box-shadow: var(--shadow);
 		text-align: center;
@@ -442,7 +446,7 @@
 	.btn.win {
 		border-color: var(--good);
 		transform: scale(1.04);
-		background: color-mix(in oklch, var(--good) 14%, var(--card));
+		background: var(--good-bg);
 	}
 	.pick.lose {
 		opacity: 0.35;
@@ -466,6 +470,8 @@
 	}
 	.checkpoint {
 		background: var(--primary-soft);
+		border: var(--bw) solid var(--line);
+		box-shadow: var(--shadow);
 		border-radius: var(--radius);
 		padding: 1rem 1.25rem;
 		margin-bottom: 0.5rem;
@@ -476,6 +482,7 @@
 		align-items: center;
 	}
 	.badge {
+		font-family: var(--font-px);
 		font-weight: 800;
 		font-size: 0.85rem;
 	}
@@ -531,7 +538,7 @@
 		position: sticky;
 		top: 4.5rem;
 		background: var(--card);
-		border: 1px solid var(--border);
+		border: var(--bw2) solid var(--line);
 		border-radius: var(--radius);
 		padding: 1rem;
 	}
@@ -556,6 +563,7 @@
 		font-weight: 600;
 	}
 	.rk {
+		font-family: var(--font-px);
 		font-weight: 800;
 		color: var(--muted-fg);
 	}

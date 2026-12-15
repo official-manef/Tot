@@ -10,7 +10,7 @@
 </script>
 
 <section class="hero">
-	<div class="gems" aria-hidden="true"><span>◆</span><span>◆</span><span>◆</span></div>
+	<div class="gems" aria-hidden="true"><img src="/favicon.svg" alt="" width="56" height="56" /></div>
 	<h1>{t('Semua terasa penting? Pilih satu dari dua.')}</h1>
 	<p class="lead">
 		{t('Jawab pertanyaan “ini atau itu”. Mesin hitung menyusun urutan prioritasmu, mengecek konsistensi tiap 5 jawaban, lalu mengatur blok fokus, jeda, minum, dan kapan ganti proyek.')}
@@ -47,22 +47,15 @@
 		margin: 1.5rem 0;
 	}
 	.gems {
+		font-family: var(--font-px);
 		font-size: 1.6rem;
 		color: var(--primary);
 		letter-spacing: 0.4rem;
 		margin-bottom: 0.5rem;
 	}
-	.gems span {
-		display: inline-block;
+	.gems img {
+		image-rendering: pixelated;
 		animation: bob 2.4s ease-in-out infinite;
-	}
-	.gems span:nth-child(2) {
-		animation-delay: 0.3s;
-		color: var(--xp);
-	}
-	.gems span:nth-child(3) {
-		animation-delay: 0.6s;
-		color: var(--good);
 	}
 	@keyframes bob {
 		50% {
@@ -80,7 +73,7 @@
 	}
 	.how li {
 		background: var(--card);
-		border: 1px solid var(--border);
+		border: var(--bw2) solid var(--line);
 		border-radius: var(--radius);
 		padding: 0.9rem;
 		display: grid;

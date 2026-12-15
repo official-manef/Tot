@@ -202,14 +202,14 @@
 	dialog {
 		width: min(36rem, calc(100vw - 2rem));
 		max-height: calc(100vh - 2rem);
-		border: 1px solid var(--border);
+		border: var(--bw2) solid var(--line);
 		border-radius: var(--radius);
 		background: var(--bg);
 		color: var(--fg);
 		padding: 1.25rem;
 	}
 	dialog::backdrop {
-		background: oklch(0 0 0 / 45%);
+		background: rgb(20 12 40 / 55%);
 	}
 	.danger {
 		border-color: var(--bad);

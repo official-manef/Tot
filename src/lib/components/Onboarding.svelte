@@ -107,12 +107,13 @@
 		place-items: center;
 		min-height: 9rem;
 		border-radius: 1.1rem;
-		border: 2px solid var(--border);
+		border: var(--bw) solid var(--line);
 		background: var(--card);
 		font-weight: 700;
 		font-size: 1.05rem;
 		padding: 1rem;
 		box-shadow: var(--shadow);
+		background: var(--surface);
 		transition:
 			transform 140ms ease,
 			border-color 140ms ease;

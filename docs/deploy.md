@@ -18,7 +18,7 @@
 ## Langkah
 
 1. **Google OAuth client** (Google Cloud Console → APIs & Services → Credentials → OAuth client ID → Web application). Isi redirect URI `https://<domain-vercel>/auth/callback`.
-2. **Convex**: buat project, deploy fungsi (`bunx convex deploy`), lalu isi env sesuai [.env.convex.example](../.env.convex.example).
+2. **Convex**: buat project, isi env sesuai [.env.convex.example](../.env.convex.example), lalu buat Production Deploy Key dan simpan sebagai `CONVEX_DEPLOY_KEY` (Production, Sensitive) di Vercel. Build Vercel (`vercel.json` → `scripts/vercel-build.mjs`) menjalankan `convex deploy` sebelum build web, hanya untuk Production.
 3. **Vercel**: import repo, framework SvelteKit, lalu isi env sesuai [.env.vercel.example](../.env.vercel.example). `DEPLOY_TARGET` tidak perlu diisi (default `vercel`).
 4. **Cek**: buka situs → Masuk → Pengaturan menampilkan email, sinkron "tersimpan di akunmu", AI bawaan dengan sisa kuota, lalu tekan "Tes AI".
 
@@ -44,4 +44,4 @@ bun -e "console.log(require('node:crypto').randomBytes(32).toString('base64url')
 | Google OAuth | project `tot-app`, client "Tot Web", consent screen status Testing |
 
 Vercel hanya membangun commit yang penulisnya anggota team `manef`. Commit di repo ini memakai identitas `official-manef`.
-Deploy fungsi Convex lewat MSO: koneksi `manef/convex/tot-prod` (deploy key production), operasi `convex.project.deploy`.
+Deploy fungsi Convex: otomatis di build Vercel Production saat `CONVEX_DEPLOY_KEY` ada. Cadangan: MSO koneksi `manef/convex/tot-prod`, operasi `convex.project.deploy`. Panduan langkah untuk ekstensi Chrome: [handover-extension.md](handover-extension.md).

@@ -270,6 +270,7 @@
 
 <style>
 	.meter {
+		font-family: var(--font-px);
 		background: var(--muted);
 		border-radius: 999px;
 		padding: 0.2rem 0.75rem;
@@ -302,7 +303,7 @@
 		font-size: 1.8rem;
 	}
 	.note {
-		background: color-mix(in oklch, var(--xp) 18%, var(--card));
+		background: color-mix(in srgb, var(--hi) 45%, var(--card));
 		border-radius: var(--radius);
 		padding: 0.75rem 1rem;
 	}
@@ -325,6 +326,7 @@
 		align-items: center;
 	}
 	.rk {
+		font-family: var(--font-px);
 		font-weight: 800;
 		color: var(--muted-fg);
 	}

@@ -258,7 +258,7 @@
 	}
 	.item {
 		background: var(--card);
-		border: 1px solid var(--border);
+		border: var(--bw2) solid var(--line);
 		border-radius: var(--radius);
 		padding: 0.4rem 0.6rem;
 		display: grid;

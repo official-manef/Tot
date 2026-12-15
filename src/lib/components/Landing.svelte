@@ -66,7 +66,7 @@
 />
 
 <header class="bar">
-	<a class="brand" href={HOME_PATH[locale]}><span class="gem" aria-hidden="true">◆</span> {BRAND[locale]}</a>
+	<a class="brand" href={HOME_PATH[locale]}><img class="gem" src="/favicon.svg" alt="" width="22" height="22" /> {BRAND[locale]}</a>
 	<nav>
 		<a href={HOW_PATH[locale]}>{c.learnMore}</a>
 		<a href={HOME_PATH[other]} hreflang={other} lang={other} onclick={() => remember(other)}>{c.switchLang}</a>
@@ -75,7 +75,7 @@
 
 <main class="landing">
 	<section class="hero">
-		<div class="gems" aria-hidden="true"><span>◆</span><span>◆</span><span>◆</span></div>
+		<div class="gems" aria-hidden="true"><img src="/favicon.svg" alt="" width="64" height="64" /></div>
 		<h1>{c.h1}</h1>
 		<p class="lead">{c.lead}</p>
 		<p><a class="btn primary big" href="/app" onclick={() => remember(locale)}>{c.cta}</a></p>
@@ -140,6 +140,16 @@
 		display: flex;
 		gap: 1rem;
 		font-size: 0.95rem;
+		white-space: nowrap;
+	}
+	.brand {
+		white-space: nowrap;
+	}
+	@media (max-width: 480px) {
+		nav {
+			gap: 0.6rem;
+			font-size: 0.8rem;
+		}
 	}
 	a {
 		color: var(--primary);
@@ -171,11 +181,12 @@
 		color: var(--primary);
 		letter-spacing: 0.4rem;
 	}
-	.gems span:nth-child(2) {
-		color: var(--xp);
+	.gems img {
+		image-rendering: pixelated;
 	}
-	.gems span:nth-child(3) {
-		color: var(--good);
+	.gem {
+		image-rendering: pixelated;
+		vertical-align: -4px;
 	}
 	.steps,
 	.features {
@@ -188,13 +199,14 @@
 	.steps li,
 	.features li {
 		background: var(--card);
-		border: 1px solid var(--border);
+		border: var(--bw2) solid var(--line);
 		border-radius: var(--radius);
 		padding: 1rem;
 		display: grid;
 		gap: 0.3rem;
 	}
 	.n {
+		font-family: var(--font-px);
 		display: grid;
 		place-items: center;
 		width: 2rem;
@@ -213,7 +225,7 @@
 		margin: 0;
 	}
 	details {
-		border-bottom: 1px solid var(--border);
+		border-bottom: var(--bw) solid var(--line);
 		padding: 0.75rem 0;
 	}
 	summary {

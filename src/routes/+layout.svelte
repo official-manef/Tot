@@ -1,4 +1,9 @@
 <script lang="ts">
+	import '@fontsource/outfit/latin-400.css';
+	import '@fontsource/outfit/latin-600.css';
+	import '@fontsource/outfit/latin-800.css';
+	import '@fontsource/pixelify-sans/latin-500.css';
+	import '@fontsource/pixelify-sans/latin-700.css';
 	import '#lib/styles/app.css';
 	import { onMount } from 'svelte';
 	import * as env from '$app/env/public';

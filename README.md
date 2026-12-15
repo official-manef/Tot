@@ -48,4 +48,6 @@ src/convex/        Convex: sync, ai (kuota + Ollama), byok (AES-GCM), auth.confi
 src/lib/server/auth Login Google OIDC (dari template)
 ```
 
+Gaya visual mengikuti [Saga Engine](https://github.com/official-manef/saga-engine): garis tinta tebal, bayangan keras, langit pastel, permata pixel, font Pixelify Sans dan Outfit (di-host sendiri), supaya nanti bisa digabung dengan SSO Saga.
+
 Dibuat dari [template-svelte-rust-starter](https://github.com/rahmanef63/template-svelte-rust-starter) profil `rust` (lihat `starter-origin.json`).

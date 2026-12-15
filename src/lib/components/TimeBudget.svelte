@@ -90,6 +90,7 @@
 		align-items: center;
 	}
 	.est .big {
+		font-family: var(--font-px);
 		font-size: 2.6rem;
 		font-weight: 800;
 		color: var(--primary);

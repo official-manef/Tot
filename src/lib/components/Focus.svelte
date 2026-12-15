@@ -386,6 +386,7 @@
 		place-items: center;
 	}
 	.clock {
+		font-family: var(--font-px);
 		position: absolute;
 		font-size: 2.6rem;
 		font-weight: 800;
@@ -409,7 +410,7 @@
 		place-items: center;
 		min-height: 6rem;
 		border-radius: 1rem;
-		border: 2px solid var(--border);
+		border: var(--bw) solid var(--line);
 		background: var(--card);
 		font-weight: 700;
 		transition: transform 140ms ease;
@@ -486,7 +487,7 @@
 		text-align: left;
 		padding: 1rem;
 		border-radius: var(--radius);
-		border: 2px solid var(--border);
+		border: var(--bw) solid var(--line);
 		background: var(--card);
 		min-height: 6rem;
 	}
@@ -500,7 +501,7 @@
 		margin-bottom: 0.5rem;
 	}
 	.note {
-		background: color-mix(in oklch, var(--xp) 18%, var(--card));
+		background: color-mix(in srgb, var(--hi) 45%, var(--card));
 		border-radius: 0.6rem;
 		padding: 0.5rem 0.75rem;
 	}

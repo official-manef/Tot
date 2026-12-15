@@ -75,7 +75,7 @@
 
 <header class="top">
 	<button class="brand" onclick={() => go('mulai')} aria-label={t('Ke awal')}>
-		<span class="gem" aria-hidden="true">◆</span> <span class="name">{t('Pilih Prioritas')}</span>
+		<img class="gem" src="/favicon.svg" alt="" width="22" height="22" /> <span class="name">{t('Pilih Prioritas')}</span>
 	</button>
 	<div class="spacer"></div>
 	<button class="water" onclick={water1} title={t('Tambah satu gelas air')}>
@@ -170,9 +170,9 @@
 		align-items: center;
 		gap: 0.6rem;
 		padding: 0.6rem 1rem;
-		background: color-mix(in oklch, var(--bg) 88%, transparent);
+		background: color-mix(in srgb, var(--card) 90%, transparent);
 		backdrop-filter: blur(8px);
-		border-bottom: 1px solid var(--border);
+		border-bottom: var(--bw) solid var(--line);
 	}
 	.brand {
 		border: 0;
@@ -185,10 +185,10 @@
 		min-height: var(--touch);
 	}
 	.gem {
-		color: var(--primary);
+		image-rendering: pixelated;
 	}
 	.water {
-		border: 1px solid var(--border);
+		border: var(--bw2) solid var(--line);
 		background: var(--card);
 		border-radius: 999px;
 		min-height: 2.25rem;
@@ -196,6 +196,7 @@
 		font-size: 0.9rem;
 	}
 	.xp {
+		font-family: var(--font-px);
 		display: flex;
 		align-items: center;
 		gap: 0.4rem;
@@ -204,15 +205,16 @@
 	}
 	.bar {
 		width: 4.5rem;
-		height: 0.5rem;
+		height: 0.75rem;
 		border-radius: 999px;
-		background: var(--muted);
+		border: var(--bw2) solid var(--line);
+		background: var(--surface);
 		overflow: hidden;
 	}
 	.bar span {
 		display: block;
 		height: 100%;
-		background: var(--xp);
+		background: var(--hi);
 		transition: width 500ms ease;
 	}
 	.steps {
@@ -239,6 +241,7 @@
 		cursor: not-allowed;
 	}
 	.step .dot {
+		font-family: var(--font-px);
 		display: grid;
 		place-items: center;
 		width: 1.5rem;
@@ -278,7 +281,7 @@
 		font-size: 1rem;
 	}
 	.lang {
-		border: 1px solid var(--border);
+		border: var(--bw2) solid var(--line);
 		background: var(--card);
 		border-radius: 999px;
 		min-height: 2.25rem;
@@ -307,8 +310,10 @@
 		z-index: 50;
 	}
 	.toast {
-		background: var(--fg);
-		color: var(--bg);
+		background: var(--bg);
+		color: var(--hi);
+		font-family: var(--font-px);
+		border: var(--bw) solid var(--line);
 		padding: 0.6rem 1rem;
 		border-radius: 999px;
 		font-weight: 600;
