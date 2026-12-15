@@ -1,6 +1,8 @@
 // Fixed tag vocabulary. Tags are chosen with taps, never typed. The engine uses them to
 // explain choices (revealed drivers) and to compare choices with stated values.
 
+import { t } from '#lib/i18n/i18n.svelte.ts';
+
 export interface TagDef {
 	key: string;
 	label: string;
@@ -26,6 +28,6 @@ export const TAGS: TagDef[] = [
 export const TAG_BY_KEY = new Map(TAGS.map((t) => [t.key, t]));
 
 export function tagLabel(key: string): string {
-	const t = TAG_BY_KEY.get(key);
-	return t ? `${t.icon} ${t.label}` : key;
+	const tag = TAG_BY_KEY.get(key);
+	return tag ? `${tag.icon} ${t(tag.label)}` : key;
 }

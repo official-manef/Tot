@@ -8,6 +8,7 @@ declare global {
 		}
 		interface Locals {
 			requestId: string;
+			locale: import('#lib/i18n/locale.ts').Locale;
 		}
 		interface PageData {
 			meta?: { title?: string; description?: string; indexable?: boolean };

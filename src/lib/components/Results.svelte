@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
 	import { flip } from 'svelte/animate';
 	import { tagLabel } from '#lib/content/tags.ts';
 	import { app, itemById, save, type Stage } from '#lib/state/app.svelte.ts';
@@ -17,22 +18,22 @@
 
 	function markdown(): string {
 		if (!a) return '';
-		const d = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+		const d = new Date().toLocaleDateString(i18n.locale === 'en' ? 'en-US' : 'id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
 		const lines = [
-			`# Prioritas — ${d}`,
+			`# ${t('Prioritas')} — ${d}`,
 			'',
-			`Keyakinan ${Math.round(a.certainty * 100)}% · konsistensi ${Math.round(a.consistency * 100)}% · ${app.decisions.length} jawaban.`,
+			t('Keyakinan {c}% · konsistensi {k}% · {n} jawaban.', { c: Math.round(a.certainty * 100), k: Math.round(a.consistency * 100), n: app.decisions.length }),
 			'',
-			'## Fokus sekarang',
+			`## ${t('Fokus sekarang')}`,
 			...top.map((r, i) => `${i + 1}. ${itemById(r.id)?.title}`),
 			'',
-			'## Urutan lengkap',
+			`## ${t('Urutan lengkap')}`,
 			...a.ranking.map(
 				(r) =>
-					`${r.rank}. ${itemById(r.id)?.title} — skor ${Math.round(r.score)}, peringkat ${r.rankLo}–${r.rankHi}`
+					`${r.rank}. ${itemById(r.id)?.title} — ${t('skor')} ${Math.round(r.score)}, ${t('peringkat')} ${r.rankLo}–${r.rankHi}`
 			),
 			'',
-			'Dibuat dengan Pilih Prioritas (perbandingan berpasangan, Bradley–Terry–Davidson).'
+			t('Dibuat dengan Pilih Prioritas (perbandingan berpasangan, Bradley–Terry–Davidson).')
 		];
 		return lines.join('\n');
 	}
@@ -69,7 +70,7 @@
 			await navigator.clipboard.writeText(text);
 			copied = label;
 		} catch {
-			copied = 'Gagal menyalin. Pilih teks lalu salin manual.';
+			copied = t('Gagal menyalin. Pilih teks lalu salin manual.');
 		}
 		setTimeout(() => (copied = ''), 2500);
 	}
@@ -119,17 +120,17 @@
 </script>
 
 {#if !a}
-	<p class="muted">Memuat…</p>
+	<p class="muted">{t('Memuat…')}</p>
 {:else}
 	<section class="stack">
 		<div class="row">
-			<h2>Fokus sekarang</h2>
+			<h2>{t('Fokus sekarang')}</h2>
 			<span class="spacer"></span>
-			<span class="meter" title="Peluang bahwa {app.topK} teratas ini memang benar, berdasarkan jawabanmu"
-				>Yakin <b>{Math.round(a.certainty * 100)}%</b></span
+			<span class="meter" title={t('Peluang bahwa {k} teratas ini memang benar, berdasarkan jawabanmu', { k: app.topK })}
+				>{t('Yakin')} <b>{Math.round(a.certainty * 100)}%</b></span
 			>
-			<span class="meter" title="Jawaban tegas yang sejalan dengan urutan akhir"
-				>Konsisten <b>{Math.round(a.consistency * 100)}%</b></span
+			<span class="meter" title={t('Jawaban tegas yang sejalan dengan urutan akhir')}
+				>{t('Konsisten')} <b>{Math.round(a.consistency * 100)}%</b></span
 			>
 		</div>
 
@@ -149,30 +150,29 @@
 		</ol>
 
 		<div class="row">
-			<button class="btn primary" onclick={() => go('fokus')}>Mulai fokus sekarang</button>
-			<button class="btn" onclick={moreQuestions}>Tanya 5 lagi</button>
+			<button class="btn primary" onclick={() => go('fokus')}>{t('Mulai fokus sekarang')}</button>
+			<button class="btn" onclick={moreQuestions}>{t('Tanya 5 lagi')}</button>
 			<button class="btn" onclick={() => copy(markdown(), 'Markdown tersalin (siap ditempel ke NOW.md)')}
-				>Salin Markdown</button
+				>{t('Salin Markdown')}</button
 			>
 			{#if copied}<span class="muted small" role="status">{copied}</span>{/if}
 		</div>
 
 		{#if a.certainty < 0.6}
 			<p class="note">
-				Urutan teratas belum mantap ({Math.round(a.certainty * 100)}%). Beberapa item masih berdekatan. Tambah 5
-				pertanyaan, atau terima bahwa keduanya sama-sama layak dan pilih yang lebih ringan dimulai.
+				{t('Urutan teratas belum mantap ({p}%). Beberapa item masih berdekatan. Tambah 5 pertanyaan, atau terima bahwa keduanya sama-sama layak dan pilih yang lebih ringan dimulai.', { p: Math.round(a.certainty * 100) })}
 			</p>
 		{/if}
 
 		<div class="grid">
 			<div class="card">
-				<h3>Urutan lengkap</h3>
+				<h3>{t('Urutan lengkap')}</h3>
 				<ol class="full">
 					{#each a.ranking as r (r.id)}
 						<li animate:flip>
 							<span class="rk">{r.rank}</span>
 							<span class="nm">{itemById(r.id)?.title}</span>
-							<span class="ci muted small" title="Rentang peringkat 80%"
+							<span class="ci muted small" title={t('Rentang peringkat 80%')}
 								>{r.rankLo === r.rankHi ? `#${r.rankLo}` : `#${r.rankLo}–${r.rankHi}`}</span
 							>
 							<span class="sb"><span style="width:{r.score}%"></span></span>
@@ -190,9 +190,9 @@
 			</div>
 
 			<div class="card">
-				<h3>Apa yang menggerakkan pilihanmu</h3>
+				<h3>{t('Apa yang menggerakkan pilihanmu')}</h3>
 				{#if a.drivers.length === 0}
-					<p class="muted small">Beri tag pada item untuk melihat pola ini.</p>
+					<p class="muted small">{t('Beri tag pada item untuk melihat pola ini.')}</p>
 				{:else}
 					<ul class="drivers">
 						{#each a.drivers as d (d.tag)}
@@ -205,13 +205,13 @@
 										style="left:{d.revealed < 0 ? 50 + d.revealed * 50 : 50}%;width:{Math.abs(d.revealed) * 50}%"
 									></span>
 									{#if d.stated !== null}
-										<span class="said" style="left:{50 + d.stated * 50}%" title="Yang kamu katakan di awal"></span>
+										<span class="said" style="left:{50 + d.stated * 50}%" title={t('Yang kamu katakan di awal')}></span>
 									{/if}
 								</span>
 							</li>
 						{/each}
 					</ul>
-					<p class="muted small">Batang = pola dari pilihanmu. Garis tipis = yang kamu katakan di awal.</p>
+					<p class="muted small">{t('Batang = pola dari pilihanmu. Garis tipis = yang kamu katakan di awal.')}</p>
 				{/if}
 				<p class="muted small">
 					{a.flips} jawaban berubah saat dicek ulang · {a.cycles.length} putaran pilihan tersisa · peluang seri ν={a.tieNu.toFixed(
@@ -222,33 +222,32 @@
 		</div>
 
 		<div class="card stack">
-			<h3>Bagikan dan gabungkan</h3>
+			<h3>{t('Bagikan dan gabungkan')}</h3>
 			<p class="muted small">
-				Kirim daftar ke orang lain supaya mereka menilai item yang sama di perangkatnya. Lalu tempel hasil mereka di
-				sini untuk digabung (skor Borda + tingkat kesepakatan Kendall W).
+				{t('Kirim daftar ke orang lain supaya mereka menilai item yang sama di perangkatnya. Lalu tempel hasil mereka di sini untuk digabung (skor Borda + tingkat kesepakatan Kendall W).')}
 			</p>
 			<div class="row">
-				<button class="btn small" onclick={() => copy(listJson(), 'Daftar tersalin')}>Salin daftar (JSON)</button>
-				<button class="btn small" onclick={() => copy(resultJson(), 'Hasil tersalin')}>Salin hasilku (JSON)</button>
+				<button class="btn small" onclick={() => copy(listJson(), 'Daftar tersalin')}>{t('Salin daftar (JSON)')}</button>
+				<button class="btn small" onclick={() => copy(resultJson(), 'Hasil tersalin')}>{t('Salin hasilku (JSON)')}</button>
 			</div>
 			<label class="field"
-				>Tempel hasil orang lain (boleh beberapa JSON berurutan)
+				>{t('Tempel hasil orang lain (boleh beberapa JSON berurutan)')}
 				<textarea bind:value={mergeText}></textarea>
 			</label>
-			<div class="row"><button class="btn small" onclick={doMerge} disabled={!mergeText.trim()}>Gabungkan</button></div>
+			<div class="row"><button class="btn small" onclick={doMerge} disabled={!mergeText.trim()}>{t('Gabungkan')}</button></div>
 			{#if mergeErr}<p class="err small" role="alert">{mergeErr}</p>{/if}
 			{#if merged}
 				<p>
-					<b>Kesepakatan:</b>
+					<b>{t('Kesepakatan:')}</b>
 					{merged.kendallW === null
-						? 'belum bisa dihitung (item bersama kurang)'
-						: `${Math.round(merged.kendallW * 100)}% (Kendall W, ${merged.commonItems} item bersama)`}
+						? t('belum bisa dihitung (item bersama kurang)')
+						: `${Math.round(merged.kendallW * 100)}% (Kendall W, ${t('{n} item bersama', { n: merged.commonItems })})`}
 				</p>
 				<ol>
 					{#each merged.items as m (m.id)}
 						<li>
 							{mergeTitles[m.id] ?? m.id} — skor {Math.round(m.score)} · {m.voters} orang{m.spread > 0.3
-								? ' · pendapat terbelah'
+								? ' · ' + t('pendapat terbelah')
 								: ''}
 						</li>
 					{/each}
@@ -258,10 +257,10 @@
 
 		{#if app.badges.length}
 			<div class="card">
-				<h3>Lencana</h3>
+				<h3>{t('Lencana')}</h3>
 				<div class="chips">
 					{#each BADGES.filter((b) => app.badges.includes(b.key)) as b (b.key)}
-						<span class="chip" title={b.text}>{b.icon} {b.title}</span>
+						<span class="chip" title={t(b.text)}>{b.icon} {t(b.title)}</span>
 					{/each}
 				</div>
 			</div>

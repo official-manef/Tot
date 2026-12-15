@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { flip } from 'svelte/animate';
 	import { fly } from 'svelte/transition';
 	import { TAGS, tagLabel } from '#lib/content/tags.ts';
@@ -110,7 +111,7 @@
 		try {
 			const qs = await grill(ai, it.title, it.tags);
 			grillFor = qs.length ? { id, qs, i: 0 } : null;
-			if (!qs.length) aiError = 'AI tidak memberi pertanyaan yang bisa dipakai.';
+			if (!qs.length) aiError = t('AI tidak memberi pertanyaan yang bisa dipakai.');
 		} catch (e) {
 			aiError = e instanceof Error ? e.message : String(e);
 		} finally {
@@ -133,9 +134,9 @@
 
 <section class="stack">
 	<div>
-		<h2>Apa saja yang sedang berebut perhatianmu?</h2>
+		<h2>{t('Apa saja yang sedang berebut perhatianmu?')}</h2>
 		<p class="muted">
-			Tulis singkat, satu per baris. Ketuk item untuk memberi tag (opsional, tapi membuat cek nilai lebih tajam).
+			{t('Tulis singkat, satu per baris. Ketuk item untuk memberi tag (opsional, tapi membuat cek nilai lebih tajam).')}
 		</p>
 	</div>
 
@@ -143,27 +144,27 @@
 		<input
 			type="text"
 			bind:value={draft}
-			placeholder="mis. Selesaikan laporan bulanan"
-			aria-label="Item baru"
+			placeholder={t('mis. Selesaikan laporan bulanan')}
+			aria-label={t('Item baru')}
 			maxlength="120"
 		/>
-		<button class="btn primary" disabled={!draft.trim()}>Tambah</button>
+		<button class="btn primary" disabled={!draft.trim()}>{t('Tambah')}</button>
 	</form>
 	<div class="row">
-		<button class="btn small" onclick={() => (showBulk = !showBulk)}>Tempel banyak / impor daftar</button>
+		<button class="btn small" onclick={() => (showBulk = !showBulk)}>{t('Tempel banyak / impor daftar')}</button>
 		{#if app.items.length === 0}
-			<button class="btn small" onclick={() => EXAMPLE.forEach(([t, tags]) => add(t, [...tags]))}>Pakai contoh</button>
+			<button class="btn small" onclick={() => EXAMPLE.forEach(([title, tags]) => add(t(title), [...tags]))}>{t('Pakai contoh')}</button>
 		{/if}
 		<span class="spacer"></span>
-		<span class="muted small">{active.length} aktif · maks {MAX}</span>
+		<span class="muted small">{t('{n} aktif · maks {m}', { n: active.length, m: MAX })}</span>
 	</div>
 	{#if showBulk}
 		<div class="card stack" transition:fly={{ y: -8 }}>
 			<label class="field"
-				>Satu item per baris, atau JSON daftar dari orang lain
-				<textarea bind:value={bulk} placeholder={'Item satu\nItem dua'}></textarea>
+				>{t('Satu item per baris, atau JSON daftar dari orang lain')}
+				<textarea bind:value={bulk} placeholder={t('Item satu') + '\n' + t('Item dua')}></textarea>
 			</label>
-			<div class="row"><button class="btn primary small" onclick={importList}>Masukkan</button></div>
+			<div class="row"><button class="btn primary small" onclick={importList}>{t('Masukkan')}</button></div>
 		</div>
 	{/if}
 
@@ -179,29 +180,29 @@
 						onclick={() => (open = open === it.id ? null : it.id)}
 					>
 						{it.title}
-						{#if !it.active}<span class="muted small">(ditunda/dipecah)</span>{/if}
+						{#if !it.active}<span class="muted small">{t('(ditunda/dipecah)')}</span>{/if}
 					</button>
 					<div class="tags small">{it.tags.map(tagLabel).join(' · ')}</div>
 					{#if it.active}
 						{#if aiReady(ai)}
 							<button class="btn ghost small" disabled={busy === it.id} onclick={() => doGrill(it.id)}
-								>Tanya aku</button
+								>{t('Tanya aku')}</button
 							>
-							<button class="btn ghost small" disabled={busy === it.id} onclick={() => doSplit(it.id)}>Pecah</button>
+							<button class="btn ghost small" disabled={busy === it.id} onclick={() => doSplit(it.id)}>{t('Pecah')}</button>
 						{/if}
 					{:else}
-						<button class="btn ghost small" onclick={() => ((it.active = true), save())}>Aktifkan</button>
+						<button class="btn ghost small" onclick={() => ((it.active = true), save())}>{t('Aktifkan')}</button>
 					{/if}
-					<button class="btn ghost small" aria-label="Hapus {it.title}" onclick={() => remove(it.id)}>✕</button>
+					<button class="btn ghost small" aria-label={t('Hapus {x}', { x: it.title })} onclick={() => remove(it.id)}>✕</button>
 				</div>
 				{#if open === it.id}
 					<div class="chips" transition:fly={{ y: -6, duration: 150 }}>
-						{#each TAGS as t (t.key)}
+						{#each TAGS as tg (tg.key)}
 							<button
 								class="chip"
-								aria-pressed={it.tags.includes(t.key)}
-								title={t.hint}
-								onclick={() => toggleTag(it.id, t.key)}>{t.icon} {t.label}</button
+								aria-pressed={it.tags.includes(tg.key)}
+								title={t(tg.hint)}
+								onclick={() => toggleTag(it.id, tg.key)}>{tg.icon} {t(tg.label)}</button
 							>
 						{/each}
 					</div>
@@ -212,21 +213,21 @@
 						<p><b>{g.q}</b></p>
 						<div class="row">
 							<button class="btn small" onclick={() => answerGrill(g.a.tag)}>{g.a.label}</button>
-							<span class="muted small">atau</span>
+							<span class="muted small">{t('atau')}</span>
 							<button class="btn small" onclick={() => answerGrill(g.b.tag)}>{g.b.label}</button>
-							<button class="btn ghost small" onclick={() => (grillFor = null)}>Cukup</button>
+							<button class="btn ghost small" onclick={() => (grillFor = null)}>{t('Cukup')}</button>
 						</div>
 					</div>
 				{/if}
 				{#if splitFor?.id === it.id}
 					<div class="grill">
-						<p><b>Pecah jadi:</b></p>
+						<p><b>{t('Pecah jadi:')}</b></p>
 						<ul>
 							{#each splitFor.parts as p, k (k)}<li>{p}</li>{/each}
 						</ul>
 						<div class="row">
-							<button class="btn primary small" onclick={acceptSplit}>Pakai ini</button>
-							<button class="btn ghost small" onclick={() => (splitFor = null)}>Tidak</button>
+							<button class="btn primary small" onclick={acceptSplit}>{t('Pakai ini')}</button>
+							<button class="btn ghost small" onclick={() => (splitFor = null)}>{t('Tidak')}</button>
 						</div>
 					</div>
 				{/if}
@@ -236,10 +237,10 @@
 
 	<div class="row">
 		<span class="muted small"
-			>{active.length < 2 ? 'Butuh minimal 2 item.' : 'Siap. Berikutnya: tentukan berapa lama kamu mau menjawab.'}</span
+			>{active.length < 2 ? t('Butuh minimal 2 item.') : t('Siap. Berikutnya: tentukan berapa lama kamu mau menjawab.')}</span
 		>
 		<span class="spacer"></span>
-		<button class="btn primary" disabled={active.length < 2} onclick={() => go('waktu')}>Lanjut</button>
+		<button class="btn primary" disabled={active.length < 2} onclick={() => go('waktu')}>{t('Lanjut')}</button>
 	</div>
 </section>
 

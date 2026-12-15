@@ -10,6 +10,9 @@ Urutkan prioritas dengan menjawab "ini atau itu", lalu fokus dengan ritme dan je
 - **Nada menyesuaikan.** 100 kutipan dalam nada lembut, seimbang, atau tegas, dipilih dari profilmu dan perilakumu belakangan ini.
 - **Login Google + Convex.** Data tersinkron per akun. Tanpa login, aplikasi tetap jalan local-first di browser.
 - **AI di server.** AI bawaan (Ollama, model diatur lewat env) dengan batas harian dan per menit, atau kunci sendiri (OpenAI, Anthropic, Gemini, OpenRouter, Ollama) yang disimpan terenkripsi AES-256-GCM dan tidak pernah dikirim balik ke browser. AI dipakai untuk "Tanya aku", "Pecah", dan dorongan personal.
+- **Dua bahasa otomatis.** Bahasa Indonesia atau Inggris dipilih dari pilihanmu, negara asal IP (header edge Vercel), lalu bahasa browser. Bot mesin pencari tidak pernah dialihkan; setiap bahasa punya URL sendiri (`/` dan `/en`).
+- **SEO, GEO, dan AEO.** Beranda dan halaman "cara kerja" dirender di server, lengkap dengan JSON-LD (WebApplication, HowTo, FAQPage, TechArticle, Breadcrumb), hreflang, Open Graph, `sitemap.xml`, `robots.txt` yang mengizinkan mesin jawaban AI, serta `llms.txt` dan `llms-full.txt`.
+- **PWA.** Bisa dipasang ke layar utama (tombol Pasang, shortcut, screenshot). Service worker membuat `/app` dan mesin hitungnya tetap jalan offline.
 - **Berbagi.** Daftar dan hasil bisa dibagikan sebagai JSON, dan hasil beberapa orang bisa digabung (Borda + Kendall W).
 
 Rincian matematikanya ada di [docs/algoritma.md](docs/algoritma.md). Deploy dan keamanan: [docs/deploy.md](docs/deploy.md). Panduan untuk agent AI ada di [skill/pilih-prioritas/SKILL.md](skill/pilih-prioritas/SKILL.md).

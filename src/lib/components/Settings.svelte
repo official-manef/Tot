@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { PROVIDERS, aiReady, coach } from '#lib/ai/byok.ts';
 	import { ai, app, fresh, resetAll, save } from '#lib/state/app.svelte.ts';
 	import { cloud, refreshStatus, removeKey, saveKey, signOut } from '#lib/state/cloud.svelte.ts';
@@ -30,7 +31,7 @@
 		try {
 			test = await coach(ai, 'seimbang', ['mencoba koneksi'], 'mengetes koneksi AI');
 		} catch (e) {
-			test = `Gagal: ${e instanceof Error ? e.message : e}`;
+			test = `${t('Gagal')}: ${e instanceof Error ? e.message : e}`;
 		} finally {
 			busy = false;
 		}
@@ -41,7 +42,7 @@
 		keyMsg = '';
 		try {
 			await saveKey(provider, model, key);
-			keyMsg = 'Kunci tersimpan terenkripsi. Kunci tidak bisa dibaca lagi dari aplikasi.';
+			keyMsg = t('Kunci tersimpan terenkripsi. Kunci tidak bisa dibaca lagi dari aplikasi.');
 			ai.mode = 'byok';
 		} catch (e) {
 			keyMsg = e instanceof Error ? e.message : String(e);
@@ -53,16 +54,16 @@
 
 	function exportAll() {
 		backup = JSON.stringify($state.snapshot(app), null, 2);
-		msg = 'Salin teks di bawah untuk cadangan.';
+		msg = t('Salin teks di bawah untuk cadangan.');
 	}
 
 	function importAll() {
 		try {
 			const j = JSON.parse(backup);
-			if (j.version !== 2) throw new Error('Format bukan cadangan Pilih Prioritas v2');
+			if (j.version !== 2) throw new Error(t('Format bukan cadangan Pilih Prioritas v2'));
 			Object.assign(app, { ...fresh(), ...j });
 			save();
-			msg = 'Cadangan dipulihkan.';
+			msg = t('Cadangan dipulihkan.');
 		} catch (e) {
 			msg = e instanceof Error ? e.message : String(e);
 		}
@@ -72,53 +73,52 @@
 <dialog bind:this={dialog} onclose={close} aria-labelledby="set-title">
 	<div class="stack">
 		<div class="row">
-			<h2 id="set-title">Pengaturan</h2>
+			<h2 id="set-title">{t('Pengaturan')}</h2>
 			<span class="spacer"></span>
-			<button class="btn ghost small" onclick={() => dialog.close()} aria-label="Tutup">✕</button>
+			<button class="btn ghost small" onclick={() => dialog.close()} aria-label={t('Tutup')}>✕</button>
 		</div>
 
 		<section class="stack">
-			<h3>Akun</h3>
+			<h3>{t('Akun')}</h3>
 			{#if !cloud.enabled}
-				<p class="muted small">Login belum diaktifkan di server ini. Semua data tetap tersimpan di perangkat ini.</p>
+				<p class="muted small">{t('Login belum diaktifkan di server ini. Semua data tetap tersimpan di perangkat ini.')}</p>
 			{:else if cloud.signedIn}
 				<div class="row">
-					<span>Masuk sebagai <b>{cloud.email ?? 'akun Google'}</b></span>
+					<span>{t('Masuk sebagai')} <b>{cloud.email ?? t('akun Google')}</b></span>
 					<span class="spacer"></span>
-					<button class="btn small" onclick={signOut}>Keluar</button>
+					<button class="btn small" onclick={signOut}>{t('Keluar')}</button>
 				</div>
 				<p class="muted small" role="status">
-					Sinkron: {cloud.sync === 'ok'
-						? 'tersimpan di akunmu'
+					{t('Sinkron:')} {cloud.sync === 'ok'
+						? t('tersimpan di akunmu')
 						: cloud.sync === 'syncing'
-							? 'menyinkron…'
+							? t('menyinkron…')
 							: cloud.sync === 'error'
-								? `gagal (${cloud.syncError})`
-								: 'belum'}
+								? `${t('gagal')} (${cloud.syncError})`
+								: t('belum')}
 				</p>
 			{:else}
-				<p class="muted small">Masuk untuk menyinkron data antar perangkat dan memakai AI.</p>
-				<a class="btn primary small" href="/auth/login" data-sveltekit-reload>Masuk dengan Google</a>
+				<p class="muted small">{t('Masuk untuk menyinkron data antar perangkat dan memakai AI.')}</p>
+				<a class="btn primary small" href="/auth/login" data-sveltekit-reload>{t('Masuk dengan Google')}</a>
 			{/if}
 		</section>
 
 		{#if cloud.signedIn}
 			<section class="stack">
-				<h3>AI</h3>
-				<div class="chips" role="radiogroup" aria-label="Sumber AI">
+				<h3>{t('AI')}</h3>
+				<div class="chips" role="radiogroup" aria-label={t('Sumber AI')}>
 					<button class="chip" role="radio" aria-checked={ai.mode === 'default'} onclick={() => (ai.mode = 'default')}
-						>AI bawaan</button
+						>{t('AI bawaan')}</button
 					>
 					<button class="chip" role="radio" aria-checked={ai.mode === 'byok'} onclick={() => (ai.mode = 'byok')}
-						>Kunci sendiri</button
+						>{t('Kunci sendiri')}</button
 					>
 				</div>
 				{#if s}
 					{#if ai.mode === 'default'}
 						<p class="muted small">
 							{#if s.defaultReady}
-								Model {s.defaultModel}. Sisa hari ini: <b>{Math.max(0, s.defaultLimit - s.defaultUsed)}</b> dari
-								{s.defaultLimit} permintaan. Batas ini menjaga biaya bersama tetap aman.
+								{t('Model {m}. Sisa hari ini: {r} dari {l} permintaan. Batas ini menjaga biaya bersama tetap aman.', { m: s.defaultModel ?? '', r: Math.max(0, s.defaultLimit - s.defaultUsed), l: s.defaultLimit })}
 							{:else}
 								AI bawaan belum diaktifkan oleh admin.
 							{/if}
@@ -127,74 +127,73 @@
 						{#if s.byok}
 							<div class="row">
 								<span class="small"
-									>Tersimpan: <b>{s.byok.provider}</b> · {s.byok.model} · kunci ••••{s.byok.last4}</span
+									>{t('Tersimpan:')} <b>{s.byok.provider}</b> · {s.byok.model} · kunci ••••{s.byok.last4}</span
 								>
 								<span class="spacer"></span>
-								<button class="btn ghost small" onclick={removeKey}>Hapus kunci</button>
+								<button class="btn ghost small" onclick={removeKey}>{t('Hapus kunci')}</button>
 							</div>
-							<p class="muted small">Pemakaian hari ini {s.byokUsed}/{s.byokLimit}. Biaya mengikuti akun penyedia milikmu.</p>
+							<p class="muted small">{t('Pemakaian hari ini {u}/{l}. Biaya mengikuti akun penyedia milikmu.', { u: s.byokUsed, l: s.byokLimit })}</p>
 						{/if}
 						{#if s.byokReady}
 							<p class="muted small">
-								Kunci dienkripsi (AES-256-GCM) di server, terikat ke akunmu, dan tidak pernah dikirim balik ke browser.
+								{t('Kunci dienkripsi (AES-256-GCM) di server, terikat ke akunmu, dan tidak pernah dikirim balik ke browser.')}
 							</p>
 							<label class="field"
-								>Penyedia
+								>{t('Penyedia')}
 								<select bind:value={provider}>
 									{#each PROVIDERS as p (p.key)}<option value={p.key}>{p.label}</option>{/each}
 								</select>
 							</label>
 							<label class="field"
-								>Model
-								<input type="text" bind:value={model} placeholder={hint?.modelHint} autocomplete="off" />
+								>{t('Model')}
+								<input type="text" bind:value={model} placeholder={t(hint?.modelHint ?? '')} autocomplete="off" />
 							</label>
 							<label class="field"
-								>Kunci API
+								>{t('Kunci API')}
 								<input type="password" bind:value={key} placeholder={hint?.keyHint} autocomplete="off" />
 							</label>
 							<div class="row">
 								<button class="btn small" disabled={busy || key.length < 8 || !model.trim()} onclick={storeKey}
-									>{s.byok ? 'Ganti kunci' : 'Simpan terenkripsi'}</button
+									>{s.byok ? t('Ganti kunci') : t('Simpan terenkripsi')}</button
 								>
 							</div>
 							{#if keyMsg}<p class="small" role="status">{keyMsg}</p>{/if}
 						{:else}
-							<p class="muted small">Penyimpanan kunci sendiri belum diaktifkan oleh admin.</p>
+							<p class="muted small">{t('Penyimpanan kunci sendiri belum diaktifkan oleh admin.')}</p>
 						{/if}
 					{/if}
 				{/if}
 				<div class="row">
-					<button class="btn small" disabled={!aiReady(ai) || busy} onclick={tryAi}>{busy ? 'Mengetes…' : 'Tes AI'}</button>
+					<button class="btn small" disabled={!aiReady(ai) || busy} onclick={tryAi}>{busy ? t('Mengetes…') : t('Tes AI')}</button>
 				</div>
 				{#if test}<p class="small" role="status">{test}</p>{/if}
 			</section>
 		{/if}
 
 		<section class="stack">
-			<h3>Data di perangkat ini</h3>
+			<h3>{t('Data di perangkat ini')}</h3>
 			<div class="row">
-				<button class="btn small" onclick={exportAll}>Ekspor cadangan</button>
-				<button class="btn small" onclick={importAll} disabled={!backup.trim()}>Pulihkan dari teks</button>
+				<button class="btn small" onclick={exportAll}>{t('Ekspor cadangan')}</button>
+				<button class="btn small" onclick={importAll} disabled={!backup.trim()}>{t('Pulihkan dari teks')}</button>
 			</div>
-			<textarea bind:value={backup} aria-label="Cadangan JSON" placeholder="Tempel cadangan di sini untuk memulihkan"
+			<textarea bind:value={backup} aria-label={t('Cadangan JSON')} placeholder={t('Tempel cadangan di sini untuk memulihkan')}
 			></textarea>
 			{#if msg}<p class="small" role="status">{msg}</p>{/if}
 			{#if confirmReset}
 				<div class="row">
-					<span class="small">Hapus semua item, jawaban, XP, dan profil?</span>
+					<span class="small">{t('Hapus semua item, jawaban, XP, dan profil?')}</span>
 					<button class="btn small danger" onclick={() => (resetAll(), (confirmReset = false), dialog.close())}
-						>Ya, hapus</button
+						>{t('Ya, hapus')}</button
 					>
-					<button class="btn small" onclick={() => (confirmReset = false)}>Batal</button>
+					<button class="btn small" onclick={() => (confirmReset = false)}>{t('Batal')}</button>
 				</div>
 			{:else}
-				<button class="btn small" onclick={() => (confirmReset = true)}>Mulai dari nol…</button>
+				<button class="btn small" onclick={() => (confirmReset = true)}>{t('Mulai dari nol…')}</button>
 			{/if}
 		</section>
 
 		<p class="muted small">
-			Mesin hitung Rust (WASM): Bradley–Terry–Davidson Bayesian, pemilihan pertanyaan berbasis informasi, cek tiap 5
-			jawaban. {QUOTE_COUNT} kutipan dalam 3 nada.
+			{t('Mesin hitung Rust (WASM): Bradley–Terry–Davidson Bayesian, pemilihan pertanyaan berbasis informasi, cek tiap 5 jawaban. {n} kutipan dalam 3 nada.', { n: QUOTE_COUNT })}
 		</p>
 	</div>
 </dialog>

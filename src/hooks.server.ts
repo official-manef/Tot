@@ -1,15 +1,33 @@
 import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
-import { appConfig } from '#lib/config/app.ts';
+import { redirect } from '@sveltejs/kit';
+import { detectLocale, isBot, LOCALE_COOKIE, type Locale } from '#lib/i18n/locale.ts';
 
-if (!/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(appConfig.locale)) {
-	throw new Error('Set a valid language tag in appConfig.locale.');
+/** Public pages have one language per URL (good for search); the app follows the visitor. */
+function localeFor(path: string, detected: Locale): Locale {
+	if (path === '/en' || path.startsWith('/en/')) return 'en';
+	if (path === '/' || path === '/cara-kerja') return 'id';
+	return detected;
 }
 
 export const handle: Handle = async ({ event, resolve }) => {
 	event.locals.requestId = crypto.randomUUID();
-	const response = await resolve(event, {
-		transformPageChunk: ({ html }) => html.replace('%app.locale%', appConfig.locale)
+	const cookie = event.cookies.get(LOCALE_COOKIE);
+	const detected = detectLocale({
+		cookie,
+		// Set by Vercel's edge from the visitor IP; absent locally.
+		country: event.request.headers.get('x-vercel-ip-country'),
+		acceptLanguage: event.request.headers.get('accept-language')
 	});
+	const path = event.url.pathname;
+	// Auto-translate by location for people, never for crawlers (they index each URL as-is).
+	if (path === '/' && !cookie && detected === 'en' && event.request.method === 'GET' && !isBot(event.request.headers.get('user-agent')))
+		redirect(307, '/en');
+	const locale = localeFor(path, detected);
+	event.locals.locale = locale;
+	const response = await resolve(event, {
+		transformPageChunk: ({ html }) => html.replace('%app.locale%', locale)
+	});
+	response.headers.append('Vary', 'Cookie');
 	response.headers.set('X-Content-Type-Options', 'nosniff');
 	response.headers.set('X-Frame-Options', 'DENY');
 	if (!response.headers.has('Referrer-Policy'))

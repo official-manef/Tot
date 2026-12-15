@@ -6,6 +6,7 @@ export const load: LayoutServerLoad = async (event) => {
 	event.setHeaders({ 'cache-control': 'private, no-store' });
 	const session = await readSession(event);
 	return {
+		locale: event.locals.locale,
 		auth: {
 			enabled: authConfiguration().enabled,
 			// Only safe display fields; tokens never reach page data.

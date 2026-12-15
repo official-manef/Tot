@@ -5,14 +5,19 @@
 	import { setupAuth, setupConvex, useConvexClient } from 'convex-svelte';
 	import { cloud, pullOrPush, refreshStatus, schedulePush } from '#lib/state/cloud.svelte.ts';
 	import { onSaved } from '#lib/state/app.svelte.ts';
+	import { i18n } from '#lib/i18n/i18n.svelte.ts';
+	import { browser } from '$app/env';
 	import type { LayoutProps } from './$types';
 
 	let { children, data }: LayoutProps = $props();
 
 	// Session changes trigger a full reload (/auth/login, /auth/logout), so the initial value is enough.
 	// svelte-ignore state_referenced_locally
-	const auth = data.auth;
+	const auth = data?.auth ?? { enabled: false, session: null };
 	const session = auth.session;
+	// Module state is shared on the server, so only the browser copy is set.
+	// svelte-ignore state_referenced_locally
+	if (browser && data?.locale) i18n.locale = data.locale;
 	const convexUrl = env.PUBLIC_CONVEX_URL;
 	cloud.enabled = Boolean(convexUrl && auth.enabled);
 	cloud.signedIn = Boolean(session);

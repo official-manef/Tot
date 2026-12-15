@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { app, type Stage } from '#lib/state/app.svelte.ts';
 	let { go }: { go: (s: Stage) => void } = $props();
 
@@ -10,26 +11,25 @@
 
 <section class="hero">
 	<div class="gems" aria-hidden="true"><span>◆</span><span>◆</span><span>◆</span></div>
-	<h1>Semua terasa penting? Pilih satu dari dua.</h1>
+	<h1>{t('Semua terasa penting? Pilih satu dari dua.')}</h1>
 	<p class="lead">
-		Jawab pertanyaan “ini atau itu”. Mesin hitung menyusun urutan prioritasmu, mengecek konsistensi tiap 5
-		jawaban, lalu mengatur blok fokus, jeda, minum, dan kapan ganti proyek.
+		{t('Jawab pertanyaan “ini atau itu”. Mesin hitung menyusun urutan prioritasmu, mengecek konsistensi tiap 5 jawaban, lalu mengatur blok fokus, jeda, minum, dan kapan ganti proyek.')}
 	</p>
 	<div class="row center">
 		{#if resume}
-			<button class="btn primary" onclick={() => go(next)}>Lanjutkan</button>
-			<button class="btn" onclick={() => go(app.onboardingIndex > 0 ? 'daftar' : 'kenal')}>Ubah daftar</button>
+			<button class="btn primary" onclick={() => go(next)}>{t('Lanjutkan')}</button>
+			<button class="btn" onclick={() => go(app.onboardingIndex > 0 ? 'daftar' : 'kenal')}>{t('Ubah daftar')}</button>
 		{:else}
-			<button class="btn primary" onclick={() => go('kenal')}>Mulai (±1 menit kenalan)</button>
-			<button class="btn" onclick={() => go('daftar')}>Langsung isi daftar</button>
+			<button class="btn primary" onclick={() => go('kenal')}>{t('Mulai (±1 menit kenalan)')}</button>
+			<button class="btn" onclick={() => go('daftar')}>{t('Langsung isi daftar')}</button>
 		{/if}
 	</div>
 	<ul class="how">
-		<li><b>1. Kenali</b><span>9 pertanyaan ketuk, tanpa mengetik.</span></li>
-		<li><b>2. Pilih</b><span>Ini atau itu. Urutan bergerak langsung.</span></li>
-		<li><b>3. Fokus</b><span>Pomodoro atau ritme lain, dengan aturan jeda yang jelas.</span></li>
+		<li><b>{t('1. Kenali')}</b><span>{t('9 pertanyaan ketuk, tanpa mengetik.')}</span></li>
+		<li><b>{t('2. Pilih')}</b><span>{t('Ini atau itu. Urutan bergerak langsung.')}</span></li>
+		<li><b>{t('3. Fokus')}</b><span>{t('Pomodoro atau ritme lain, dengan aturan jeda yang jelas.')}</span></li>
 	</ul>
-	<p class="muted small">Datamu disimpan di browser ini saja. AI opsional, pakai kuncimu sendiri.</p>
+	<p class="muted small">{t('Datamu tersimpan di browser ini. Masuk untuk menyinkron dan memakai AI.')}</p>
 </section>
 
 <style>

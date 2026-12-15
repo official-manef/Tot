@@ -19,7 +19,9 @@ export default defineConfig({
 					'object-src': ['none'],
 					'base-uri': ['self'],
 					'form-action': ['self', 'https://accounts.google.com'],
-					'frame-ancestors': ['none']
+					'frame-ancestors': ['none'],
+					'manifest-src': ['self'],
+					'worker-src': ['self']
 				}
 			}
 		})

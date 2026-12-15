@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { fly } from 'svelte/transition';
 	import { QUESTIONS, type Choice } from '#lib/content/onboarding.ts';
 	import { app, save, type Stage } from '#lib/state/app.svelte.ts';
@@ -40,32 +41,32 @@
 
 <section class="wrap">
 	{#if q}
-		<p class="muted small">Kenalan {i + 1} dari {QUESTIONS.length} · {q.kind === 'value' ? 'nilai' : 'gaya kerja'}</p>
+		<p class="muted small">{t('Kenalan {i} dari {n}', { i: i + 1, n: QUESTIONS.length })} · {q.kind === 'value' ? t('nilai') : t('gaya kerja')}</p>
 		<div class="progress"><span style="width:{(i / QUESTIONS.length) * 100}%"></span></div>
 		{#key q.id}
 			<div in:fly={{ x: 40, duration: 220 }}>
-				<h2>{q.prompt}</h2>
-				<p class="muted small">{q.why}</p>
+				<h2>{t(q.prompt)}</h2>
+				<p class="muted small">{t(q.why)}</p>
 				<div class="pair">
 					<button class="opt" onclick={() => pick(q.a, q.b)}>
-						<span class="ic">{q.a.icon}</span>{q.a.label}<kbd>←</kbd>
+						<span class="ic">{q.a.icon}</span>{t(q.a.label)}<kbd>←</kbd>
 					</button>
-					<span class="or">atau</span>
+					<span class="or">{t('atau')}</span>
 					<button class="opt" onclick={() => pick(q.b, q.a)}>
-						<span class="ic">{q.b.icon}</span>{q.b.label}<kbd>→</kbd>
+						<span class="ic">{q.b.icon}</span>{t(q.b.label)}<kbd>→</kbd>
 					</button>
 				</div>
 				<div class="row center">
-					<button class="btn ghost small" onclick={next}>Lewati</button>
+					<button class="btn ghost small" onclick={next}>{t('Lewati')}</button>
 					{#if i > 0}
-						<button class="btn ghost small" onclick={() => (app.onboardingIndex = i - 1)}>Kembali</button>
+						<button class="btn ghost small" onclick={() => (app.onboardingIndex = i - 1)}>{t('Kembali')}</button>
 					{/if}
 				</div>
 			</div>
 		{/key}
 	{:else}
-		<h2>Kenalan selesai.</h2>
-		<button class="btn primary" onclick={() => go('daftar')}>Isi daftar</button>
+		<h2>{t('Kenalan selesai.')}</h2>
+		<button class="btn primary" onclick={() => go('daftar')}>{t('Isi daftar')}</button>
 	{/if}
 </section>
 

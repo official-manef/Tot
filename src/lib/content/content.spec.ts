@@ -1,5 +1,5 @@
-import { expect, test } from 'bun:test';
-import { QUOTES, QUOTE_COUNT, pickQuote } from './quotes.ts';
+import { expect, test } from 'vitest';
+import { QUOTES, QUOTES_EN, QUOTE_COUNT, pickQuote } from './quotes.ts';
 import { QUESTIONS } from './onboarding.ts';
 import { TAG_BY_KEY } from './tags.ts';
 import { SUGGESTIONS } from './suggestions.ts';
@@ -32,4 +32,11 @@ test('every suggestion key the engine emits has copy', () => {
 test('AI JSON extraction tolerates surrounding text', () => {
 	expect(extractJson('Here: {"parts":["a","b"]} done')).toEqual({ parts: ['a', 'b'] });
 	expect(() => extractJson('no json')).toThrow();
+});
+
+test('every quote has an English version', () => {
+	for (const tone of ['lembut', 'seimbang', 'tegas'] as const) {
+		expect(QUOTES_EN[tone].length).toBe(QUOTES[tone].length);
+		expect(new Set(QUOTES_EN[tone]).size).toBe(QUOTES[tone].length);
+	}
 });

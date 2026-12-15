@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { flip } from 'svelte/animate';
 	import { fly, scale } from 'svelte/transition';
 	import type { Outcome } from '#lib/engine/types.ts';
@@ -176,16 +177,16 @@
 <svelte:window onkeydown={onkey} />
 
 {#if !a || !card}
-	<p class="muted">Memuat mesin hitung…</p>
+	<p class="muted">{t('Memuat mesin hitung…')}</p>
 {:else}
 	<div class="layout">
 		<section class="arena">
 			<div class="meta row">
-				<span class="pill">Pertanyaan {a.budget.asked + 1}</span>
-				<span class="pill">Yakin {Math.round(a.certainty * 100)}%</span>
-				<span class="pill">Konsisten {Math.round(a.consistency * 100)}%</span>
+				<span class="pill">{t('Pertanyaan')} {a.budget.asked + 1}</span>
+				<span class="pill">{t('Yakin')} {Math.round(a.certainty * 100)}%</span>
+				<span class="pill">{t('Konsisten')} {Math.round(a.consistency * 100)}%</span>
 				<span class="spacer"></span>
-				<button class="btn ghost small" onclick={undo} disabled={!app.decisions.length}>↶ Batal</button>
+				<button class="btn ghost small" onclick={undo} disabled={!app.decisions.length}>{t('↶ Batal')}</button>
 			</div>
 			<div class="track" aria-hidden="true">
 				<span style="width:{progress * 100}%"></span>
@@ -199,39 +200,38 @@
 					{#if card.kind === 'done'}
 						<div class="card done" in:scale>
 							<div class="trophy">🏆</div>
-							<h2>Selesai.</h2>
-							<p>{card.reason}</p>
+							<h2>{t('Selesai.')}</h2>
+							<p>{t(card.reason)}</p>
 							<div class="row center">
-								<button class="btn primary" onclick={finish}>Lihat hasil</button>
-								<button class="btn" onclick={more}>Tanya 5 lagi</button>
+								<button class="btn primary" onclick={finish}>{t('Lihat hasil')}</button>
+								<button class="btn" onclick={more}>{t('Tanya 5 lagi')}</button>
 							</div>
 						</div>
 					{:else}
 						{#if isCheckpoint}
 							<div class="checkpoint">
 								<div class="cp-head">
-									<span class="badge">Jeda verifikasi #{app.checkpointsDone + 1}</span>
+									<span class="badge">{t('Jeda verifikasi')} #{app.checkpointsDone + 1}</span>
 									<span class="muted small">+{XP.checkpoint} XP</span>
 								</div>
-								{#if breath}<p class="quote q-{breath.tone}">“{breath.quote}”</p>{/if}
+								{#if breath}<p class="quote q-{breath.tone}">“{t(breath.quote)}”</p>{/if}
 								<p class="reason">
 									{#if card.kind === 'values'}
-										Di awal kamu bilang {tagLabel(card.statedWinner)} lebih utama dari {tagLabel(card.statedLoser)},
-										tapi pilihanmu sejauh ini condong ke {tagLabel(card.statedLoser)}. Mana yang mau dipakai?
+										{t('Di awal kamu bilang {w} lebih utama dari {l}, tapi pilihanmu sejauh ini condong ke {l}. Mana yang mau dipakai?', { w: tagLabel(card.statedWinner), l: tagLabel(card.statedLoser) })}
 									{:else}
-										{card.reason}
+										{t(card.reason)}
 									{/if}
 								</p>
 								{#if card.kind === 'cycle'}
 									<p class="muted small">
-										Putaran: {card.cycle.map((id) => itemById(id)?.title ?? id).join(' → ')} → {itemById(card.cycle[0])
+										{t('Putaran:')} {card.cycle.map((id) => itemById(id)?.title ?? id).join(' → ')} → {itemById(card.cycle[0])
 											?.title}
 									</p>
 								{/if}
 							</div>
 						{:else}
-							<p class="ask">Mana yang lebih penting <b>sekarang</b>?</p>
-							<p class="muted small center-t">{card.reason}</p>
+							<p class="ask">{t('Mana yang lebih penting')} <b>{t('sekarang')}</b>?</p>
+							<p class="muted small center-t">{t(card.reason)}</p>
 						{/if}
 
 						{#if card.kind === 'duel' || card.kind === 'recheck' || card.kind === 'cycle'}
@@ -253,27 +253,27 @@
 											<kbd>{side.k}</kbd>
 										</button>
 										{#if card.kind === 'duel' && side.it}
-											<button class="clar" onclick={() => openClarify(side.it!.id)}>Perlu diperjelas?</button>
+											<button class="clar" onclick={() => openClarify(side.it!.id)}>{t('Perlu diperjelas?')}</button>
 										{/if}
 									</div>
-									{#if side.o === 'a'}<span class="vs">VS</span>{/if}
+									{#if side.o === 'a'}<span class="vs">{t('VS')}</span>{/if}
 								{/each}
 							</div>
 							<div class="row center">
 								<button class="btn" class:win={picked === 'tie'} onclick={() => answer('tie')}
-									>Sama penting <kbd>↓</kbd></button
+									>{t('Sama penting')} <kbd>↓</kbd></button
 								>
 							</div>
 						{:else if card.kind === 'values'}
 							<div class="pair">
 								<button class="pick" onclick={() => valuesAnswer(true)}>
-									<span class="t">Pegang nilaiku: {tagLabel(card.statedWinner)} dulu</span>
-									<span class="tg">Urutan akan sedikit didorong ke arah nilai ini</span>
+									<span class="t">{t('Pegang nilaiku: {v} dulu', { v: tagLabel(card.statedWinner) })}</span>
+									<span class="tg">{t('Urutan akan sedikit didorong ke arah nilai ini')}</span>
 								</button>
-								<span class="vs">atau</span>
+								<span class="vs">{t('atau')}</span>
 								<button class="pick" onclick={() => valuesAnswer(false)}>
-									<span class="t">Pilihanku benar: {tagLabel(card.statedLoser)} dulu</span>
-									<span class="tg">Nilai awal diperbarui sesuai pilihanmu</span>
+									<span class="t">{t('Pilihanku benar: {v} dulu', { v: tagLabel(card.statedLoser) })}</span>
+									<span class="tg">{t('Nilai awal diperbarui sesuai pilihanmu')}</span>
 								</button>
 							</div>
 						{:else if card.kind === 'confirm'}
@@ -281,31 +281,31 @@
 								{#each card.top as id (id)}<li>{itemById(id)?.title}</li>{/each}
 							</ol>
 							<div class="row center">
-								<button class="btn primary" onclick={() => confirmTop(true)}>Ya, sudah pas</button>
-								<button class="btn" onclick={() => confirmTop(false)}>Belum, tanya 5 lagi</button>
+								<button class="btn primary" onclick={() => confirmTop(true)}>{t('Ya, sudah pas')}</button>
+								<button class="btn" onclick={() => confirmTop(false)}>{t('Belum, tanya 5 lagi')}</button>
 							</div>
 						{/if}
 
 						{#if clarify}
 							{@const it = itemById(clarify)}
 							<div class="card clarify" transition:fly={{ y: -6 }}>
-								<p><b>{it?.title}</b>: apa yang membuatnya sulit dipilih?</p>
+								<p><b>{it?.title}</b>{t(': apa yang membuatnya sulit dipilih?')}</p>
 								<div class="row">
-									<button class="btn small" onclick={() => defer(clarify!)}>Tunda dulu</button>
-									<span class="muted small">atau ubah:</span>
-									<input type="text" bind:value={renameText} aria-label="Nama baru" />
-									<button class="btn small" onclick={() => rename(clarify!)}>Simpan nama</button>
+									<button class="btn small" onclick={() => defer(clarify!)}>{t('Tunda dulu')}</button>
+									<span class="muted small">{t('atau ubah:')}</span>
+									<input type="text" bind:value={renameText} aria-label={t('Nama baru')} />
+									<button class="btn small" onclick={() => rename(clarify!)}>{t('Simpan nama')}</button>
 								</div>
 								<div class="row">
-									<span class="muted small">Pecah jadi dua:</span>
-									<input type="text" bind:value={parts[0]} placeholder="Bagian 1" aria-label="Bagian 1" />
-									<input type="text" bind:value={parts[1]} placeholder="Bagian 2" aria-label="Bagian 2" />
+									<span class="muted small">{t('Pecah jadi dua:')}</span>
+									<input type="text" bind:value={parts[0]} placeholder={t('Bagian 1')} aria-label={t('Bagian 1')} />
+									<input type="text" bind:value={parts[1]} placeholder={t('Bagian 2')} aria-label={t('Bagian 2')} />
 									{#if aiReady(ai)}
 										<button class="btn ghost small" disabled={aiBusy} onclick={() => aiSplit(clarify!)}
-											>{aiBusy ? '…' : 'Saran AI'}</button
+											>{aiBusy ? '…' : t('Saran AI')}</button
 										>
 									{/if}
-									<button class="btn small" onclick={() => split(clarify!)}>Pecah</button>
+									<button class="btn small" onclick={() => split(clarify!)}>{t('Pecah')}</button>
 								</div>
 								{#if aiErr}<p class="err small">{aiErr}</p>{/if}
 							</div>
@@ -313,11 +313,11 @@
 					{/if}
 				</div>
 			{/key}
-			<p class="muted small center-t keys">Keyboard: ← kiri · → kanan · ↓ sama · Z batal</p>
+			<p class="muted small center-t keys">{t('Keyboard: ← kiri · → kanan · ↓ sama · Z batal')}</p>
 		</section>
 
-		<aside class="live" aria-label="Urutan sementara">
-			<h3>Urutan sementara</h3>
+		<aside class="live" aria-label={t('Urutan sementara')}>
+			<h3>{t('Urutan sementara')}</h3>
 			<ol>
 				{#each a.ranking as r (r.id)}
 					<li animate:flip={{ duration: 450 }} class:top={r.rank <= app.topK}>
@@ -335,10 +335,10 @@
 				{/each}
 			</ol>
 			<p class="muted small">
-				{a.budget.remaining} pertanyaan tersisa dari rencana ±{Math.round(app.budgetS / 60)} menit.
+				{t('{r} pertanyaan tersisa dari rencana ±{m} menit.', { r: a.budget.remaining, m: Math.round(app.budgetS / 60) })}
 			</p>
 			{#if app.decisions.length >= 3}
-				<button class="btn small" onclick={finish}>Cukup, lihat hasil</button>
+				<button class="btn small" onclick={finish}>{t('Cukup, lihat hasil')}</button>
 			{/if}
 		</aside>
 	</div>

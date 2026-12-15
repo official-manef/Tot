@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { i18n, setLocale, t } from '#lib/i18n/i18n.svelte.ts';
 	import { onMount } from 'svelte';
 	import { fade, fly } from 'svelte/transition';
 	import { app, dayLog, save, type Stage } from '#lib/state/app.svelte.ts';
@@ -18,8 +19,21 @@
 	let settingsOpen = $state(false);
 	let n = 0;
 
+	type InstallEvent = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: string }> };
+	let installEvent = $state<InstallEvent | null>(null);
+
 	onMount(() => {
 		void initEngine();
+		// Home-screen shortcuts open /app?stage=…
+		const wanted = new URL(location.href).searchParams.get('stage');
+		if (wanted === 'duel' && app.items.filter((x) => x.active).length >= 2) go('duel');
+		else if (wanted === 'fokus' && app.decisions.length) go('fokus');
+		const onPrompt = (e: Event) => {
+			e.preventDefault();
+			installEvent = e as InstallEvent;
+		};
+		window.addEventListener('beforeinstallprompt', onPrompt);
+		window.addEventListener('appinstalled', () => (installEvent = null));
 		onToast((msg) => {
 			const id = ++n;
 			toasts.push({ id, msg });
@@ -46,6 +60,13 @@
 		if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
 	}
 
+	async function install() {
+		if (!installEvent) return;
+		await installEvent.prompt();
+		await installEvent.userChoice;
+		installEvent = null;
+	}
+
 	function water1() {
 		dayLog();
 		addWater();
@@ -53,31 +74,40 @@
 </script>
 
 <header class="top">
-	<button class="brand" onclick={() => go('mulai')} aria-label="Ke awal">
-		<span class="gem" aria-hidden="true">◆</span> <span class="name">Pilih Prioritas</span>
+	<button class="brand" onclick={() => go('mulai')} aria-label={t('Ke awal')}>
+		<span class="gem" aria-hidden="true">◆</span> <span class="name">{t('Pilih Prioritas')}</span>
 	</button>
 	<div class="spacer"></div>
-	<button class="water" onclick={water1} title="Tambah satu gelas air">
-		💧 <span>{water}/8</span><span class="sr-only"> gelas air hari ini, tekan untuk menambah</span>
+	<button class="water" onclick={water1} title={t('Tambah satu gelas air')}>
+		💧 <span>{water}/8</span><span class="sr-only"> {t('gelas air hari ini, tekan untuk menambah')}</span>
 	</button>
 	<div class="xp" title="{app.xp} XP">
 		<span class="lv">Lv {lv.level}</span>
 		<span class="bar"><span style="width:{(lv.into / lv.need) * 100}%"></span></span>
 	</div>
+	{#if installEvent}
+		<button class="btn small" onclick={install}>{t('Pasang')}</button>
+	{/if}
+	<button
+		class="lang"
+		onclick={() => setLocale(i18n.locale === 'id' ? 'en' : 'id')}
+		aria-label={t('Bahasa')}
+		title={t('Bahasa')}>{i18n.locale === 'id' ? 'EN' : 'ID'}</button
+	>
 	{#if cloud.enabled && !cloud.signedIn}
-		<a class="btn small" href="/auth/login" data-sveltekit-reload>Masuk</a>
+		<a class="btn small" href="/auth/login" data-sveltekit-reload>{t('Masuk')}</a>
 	{:else if cloud.signedIn}
-		<span class="sync" title={cloud.sync === 'error' ? cloud.syncError : 'Sinkron akun'}
+		<span class="sync" title={cloud.sync === 'error' ? cloud.syncError : t('Sinkron akun')}
 			>{cloud.sync === 'error' ? '⚠️' : cloud.sync === 'syncing' ? '⟳' : '☁️'}<span class="sr-only"
 				>Status sinkron: {cloud.sync}</span
 			></span
 		>
 	{/if}
-	<button class="btn ghost small" onclick={() => (settingsOpen = true)} aria-label="Pengaturan">⚙️</button>
+	<button class="btn ghost small" onclick={() => (settingsOpen = true)} aria-label={t('Pengaturan')}>⚙️</button>
 </header>
 
 {#if app.stage !== 'mulai'}
-	<nav class="steps" aria-label="Langkah">
+	<nav class="steps" aria-label={t('Langkah')}>
 		{#each steps as s, i (s.stage)}
 			<button
 				class="step"
@@ -87,7 +117,7 @@
 				onclick={() => go(s.stage)}
 				disabled={(s.stage === 'duel' || s.stage === 'waktu') && app.items.filter((x) => x.active).length < 2}
 			>
-				<span class="dot">{i < stepIndex ? '✓' : i + 1}</span><span class="lbl">{s.label}</span>
+				<span class="dot">{i < stepIndex ? '✓' : i + 1}</span><span class="lbl">{t(s.label)}</span>
 			</button>
 		{/each}
 	</nav>
@@ -96,7 +126,7 @@
 <main>
 	{#if rt.error}
 		<div class="card" role="alert">
-			Mesin hitung gagal dimuat ({rt.error}). Muat ulang halaman. Datamu tetap tersimpan di perangkat ini.
+			{t('Mesin hitung gagal dimuat ({e}). Muat ulang halaman. Datamu tetap tersimpan di perangkat ini.', { e: rt.error })}
 		</div>
 	{:else}
 		{#key app.stage}
@@ -246,6 +276,15 @@
 	}
 	.sync {
 		font-size: 1rem;
+	}
+	.lang {
+		border: 1px solid var(--border);
+		background: var(--card);
+		border-radius: 999px;
+		min-height: 2.25rem;
+		padding: 0 0.6rem;
+		font-size: 0.8rem;
+		font-weight: 700;
 	}
 	.brand,
 	.xp,

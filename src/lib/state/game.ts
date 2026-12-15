@@ -2,6 +2,7 @@
 // and nothing is taken away for a missed day (self-compassion over guilt).
 
 import { app, dayLog, save } from './app.svelte.ts';
+import { t } from '#lib/i18n/i18n.svelte.ts';
 
 export const XP = {
 	addItem: 3,
@@ -54,7 +55,7 @@ export function award(key: string) {
 	if (app.badges.includes(key)) return;
 	app.badges.push(key);
 	const b = BADGES.find((x) => x.key === key);
-	if (b) toast?.(`${b.icon} Lencana baru: ${b.title}`);
+	if (b) toast?.(`${b.icon} ${t('Lencana baru')}: ${t(b.title)}`);
 	save();
 }
 

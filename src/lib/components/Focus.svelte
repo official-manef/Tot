@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
 	import { onDestroy } from 'svelte';
 	import { fly, scale } from 'svelte/transition';
 	import { suggestion } from '#lib/content/suggestions.ts';
@@ -74,7 +75,7 @@
 			// Audio blocked: the visual state still changes.
 		}
 		if ('Notification' in window && Notification.permission === 'granted') {
-			new Notification('Pilih Prioritas', { body: app.run?.phase === 'ask' ? 'Blok fokus selesai.' : 'Jeda selesai.' });
+			new Notification('Pilih Prioritas', { body: app.run?.phase === 'ask' ? t('Blok fokus selesai.') : t('Jeda selesai.') });
 		}
 	}
 
@@ -170,7 +171,7 @@
 
 	function stop() {
 		app.run = null;
-		summary = 'Sesi dihentikan. Apa pun yang sudah selesai tetap terhitung.';
+		summary = t('Sesi dihentikan. Apa pun yang sudah selesai tetap terhitung.');
 		save();
 		speak('selesai');
 	}
@@ -200,87 +201,87 @@
 
 	const today = $derived(app.days[new Date().toLocaleDateString('sv-SE')]);
 	const fmt = (m: number) => {
-		const t = new Date(Date.now() + m * 60000);
-		return t.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+		const at = new Date(Date.now() + m * 60000);
+		return at.toLocaleTimeString(i18n.locale === 'en' ? 'en-US' : 'id-ID', { hour: '2-digit', minute: '2-digit' });
 	};
 </script>
 
 {#if !a || !plan}
 	<section class="stack narrow">
-		<p class="muted">Belum ada prioritas. Isi daftar dan jawab beberapa pertanyaan dulu.</p>
-		<button class="btn primary" onclick={() => go('daftar')}>Isi daftar</button>
+		<p class="muted">{t('Belum ada prioritas. Isi daftar dan jawab beberapa pertanyaan dulu.')}</p>
+		<button class="btn primary" onclick={() => go('daftar')}>{t('Isi daftar')}</button>
 	</section>
 {:else if run}
 	<section class="runner">
 		{#if run.phase === 'focus'}
-			<p class="muted small">Blok fokus · {plan.rhythm.label}{run.cyclesOnItem ? ` · blok ke-${run.cyclesOnItem + 1} untuk ini` : ''}</p>
+			<p class="muted small">{t('Blok fokus')} · {t(plan.rhythm.label)}{run.cyclesOnItem ? ` · ${t('blok ke-{n} untuk ini', { n: run.cyclesOnItem + 1 })}` : ''}</p>
 			<h2 class="now">{itemById(run.itemId)?.title}</h2>
 			<div class="ringwrap">
-				<Ring value={frac} label="Sisa waktu {mmss}" />
+				<Ring value={frac} label={t('Sisa waktu {t}', { t: mmss })} />
 				<div class="clock" aria-live="off">{mmss}</div>
 			</div>
 			<div class="row center">
-				<button class="btn primary" onclick={() => completeFocus(true)}>Selesai lebih cepat</button>
-				<button class="btn" onclick={skipFocus}>Lewati blok</button>
+				<button class="btn primary" onclick={() => completeFocus(true)}>{t('Selesai lebih cepat')}</button>
+				<button class="btn" onclick={skipFocus}>{t('Lewati blok')}</button>
 			</div>
-			<p class="muted small">Satu tab, satu tugas. Kalau ide lain muncul, catat dan kembali.</p>
+			<p class="muted small">{t('Satu tab, satu tugas. Kalau ide lain muncul, catat dan kembali.')}</p>
 		{:else if run.phase === 'ask'}
-			<h2 class="now">Blok selesai. Gimana rasanya?</h2>
-			<p class="muted">Jawabanmu menentukan: lanjut, ganti proyek, atau istirahat lebih lama.</p>
+			<h2 class="now">{t('Blok selesai. Gimana rasanya?')}</h2>
+			<p class="muted">{t('Jawabanmu menentukan: lanjut, ganti proyek, atau istirahat lebih lama.')}</p>
 			<div class="feel">
-				<button onclick={() => feel('flow')}><span>🌊</span>Lagi enak</button>
-				<button onclick={() => feel('ok')}><span>🙂</span>Biasa saja</button>
-				<button onclick={() => feel('jenuh')}><span>😮‍💨</span>Jenuh</button>
-				<button onclick={() => feel('capek')}><span>🥱</span>Capek</button>
+				<button onclick={() => feel('flow')}><span>🌊</span>{t('Lagi enak')}</button>
+				<button onclick={() => feel('ok')}><span>🙂</span>{t('Biasa saja')}</button>
+				<button onclick={() => feel('jenuh')}><span>😮‍💨</span>{t('Jenuh')}</button>
+				<button onclick={() => feel('capek')}><span>🥱</span>{t('Capek')}</button>
 			</div>
 		{:else}
-			<p class="muted small">{run.breakKind === 'long_break' ? 'Jeda panjang' : 'Jeda'} · {run.minutes} menit</p>
-			<h2 class="now">{left > 0 ? 'Istirahat dulu' : 'Jeda selesai'}</h2>
+			<p class="muted small">{run.breakKind === 'long_break' ? t('Jeda panjang') : t('Jeda')} · {run.minutes} {t('menit')}</p>
+			<h2 class="now">{left > 0 ? t('Istirahat dulu') : t('Jeda selesai')}</h2>
 			<div class="ringwrap small">
-				<Ring value={frac} size={150} stroke={10} label="Sisa jeda {mmss}" />
+				<Ring value={frac} size={150} stroke={10} label={t('Sisa jeda {t}', { t: mmss })} />
 				<div class="clock">{mmss}</div>
 			</div>
-			<p class="reason">{run.reason}</p>
+			<p class="reason">{t(run.reason ?? '')}</p>
 			<div class="sugs">
 				{#each run.suggestions ?? [] as k (k)}
 					{@const s = suggestion(k)}
 					<div class="card sug" in:fly={{ y: 10 }}>
 						<span class="ic">{s.icon}</span>
 						<div>
-							<b>{s.title}</b>
-							<p class="small muted">{s.text}</p>
-							{#if k === 'air'}<button class="btn small" onclick={addWater}>+1 gelas</button>{/if}
+							<b>{t(s.title)}</b>
+							<p class="small muted">{t(s.text)}</p>
+							{#if k === 'air'}<button class="btn small" onclick={addWater}>{t('+1 gelas')}</button>{/if}
 						</div>
 					</div>
 				{/each}
 			</div>
 			<p>
-				Berikutnya:
+				{t('Berikutnya:')}
 				<b>{itemById(run.nextItem ?? run.itemId)?.title}</b>
-				{#if run.action === 'ganti'}<span class="tag">ganti proyek</span>{/if}
+				{#if run.action === 'ganti'}<span class="tag">{t('ganti proyek')}</span>{/if}
 				· {run.nextFocusMinutes} menit
 			</p>
 			<div class="row center">
 				<button class="btn primary" onclick={() => nextBlock(left === 0)}
-					>{left > 0 ? 'Lewati jeda, mulai' : 'Mulai blok berikutnya'}</button
+					>{left > 0 ? t('Lewati jeda, mulai') : t('Mulai blok berikutnya')}</button
 				>
-				<button class="btn" onclick={stop}>Selesai untuk hari ini</button>
+				<button class="btn" onclick={stop}>{t('Selesai untuk hari ini')}</button>
 			</div>
 		{/if}
 
 		{#if words}
 			<blockquote class="q q-{words.tone}" in:scale>
-				{words.text}
+				{t(words.text)}
 				<footer class="small muted">
-					nada {words.tone}{words.ai ? ' · AI' : ''}
+					{t('nada')} {t(words.tone)}{words.ai ? ' · AI' : ''}
 					{#if aiReady(ai) && !words.ai}
-						· <button class="link" disabled={aiBusy} onclick={aiWords}>{aiBusy ? '…' : 'dorongan personal (AI)'}</button>
+						· <button class="link" disabled={aiBusy} onclick={aiWords}>{aiBusy ? '…' : t('dorongan personal (AI)')}</button>
 					{/if}
 				</footer>
 			</blockquote>
 		{/if}
 		<p class="muted small">
-			Hari ini: {today?.cycles ?? 0} blok · {today?.minutes ?? 0} menit fokus · 💧 {today?.water ?? 0}/8
+			{t('Hari ini: {c} blok · {m} menit fokus', { c: today?.cycles ?? 0, m: today?.minutes ?? 0 })} · 💧 {today?.water ?? 0}/8
 		</p>
 	</section>
 {:else}
@@ -288,51 +289,51 @@
 		{#if summary}
 			<div class="card done" in:scale>
 				<div class="big">🌿</div>
-				<p><b>{summary}</b></p>
+				<p><b>{t(summary)}</b></p>
 				<p class="muted">
-					Hari ini {today?.cycles ?? 0} blok, {today?.minutes ?? 0} menit fokus, {today?.water ?? 0} gelas air.
+					{t('Hari ini {c} blok, {m} menit fokus, {w} gelas air.', { c: today?.cycles ?? 0, m: today?.minutes ?? 0, w: today?.water ?? 0 })}
 				</p>
-				{#if words}<p class="q q-{words.tone}">{words.text}</p>{/if}
+				{#if words}<p class="q q-{words.tone}">{t(words.text)}</p>{/if}
 			</div>
 		{/if}
 		<div>
-			<h2>Atur sesi fokus</h2>
-			<p class="muted">Pilih ritme. Aturan jeda, minum, dan ganti proyek diurus otomatis, dan selalu ada alasannya.</p>
+			<h2>{t('Atur sesi fokus')}</h2>
+			<p class="muted">{t('Pilih ritme. Aturan jeda, minum, dan ganti proyek diurus otomatis, dan selalu ada alasannya.')}</p>
 		</div>
 		<div class="pair">
 			{#each recommended as key (key)}
 				{@const r = rhythms.find((x) => x.key === key)}
 				{#if r}
 					<button class="opt" aria-pressed={rhythmKey === key} onclick={() => ((app.rhythm = key), save())}>
-						<b>{r.label}</b><span class="small muted">{r.note}</span>
+						<b>{t(r.label)}</b><span class="small muted">{t(r.note)}</span>
 					</button>
 				{/if}
 			{/each}
 		</div>
 		<details>
-			<summary>Ritme lain</summary>
+			<summary>{t('Ritme lain')}</summary>
 			<div class="chips">
 				{#each rhythms as r (r.key)}
-					<button class="chip" aria-pressed={rhythmKey === r.key} title={r.note} onclick={() => ((app.rhythm = r.key), save())}
-						>{r.label}</button
+					<button class="chip" aria-pressed={rhythmKey === r.key} title={t(r.note)} onclick={() => ((app.rhythm = r.key), save())}
+						>{t(r.label)}</button
 					>
 				{/each}
 			</div>
 		</details>
 		<div>
-			<h3>Waktu yang tersedia sekarang</h3>
+			<h3>{t('Waktu yang tersedia sekarang')}</h3>
 			<div class="chips">
 				{#each [30, 60, 120, 180, 240] as m (m)}
 					<button class="chip" aria-pressed={app.minutesAvailable === m} onclick={() => ((app.minutesAvailable = m), save())}
-						>{m < 60 ? `${m} menit` : `${m / 60} jam`}</button
+						>{m < 60 ? `${m} ${t('menit')}` : `${m / 60} ${t('jam')}`}</button
 					>
 				{/each}
 			</div>
 		</div>
 
 		<div class="card">
-			<h3>Rencana</h3>
-			{#each plan.notes as n (n)}<p class="note small">{n}</p>{/each}
+			<h3>{t('Rencana')}</h3>
+			{#each plan.notes as n (n)}<p class="note small">{t(n)}</p>{/each}
 			<ol class="timeline">
 				{#each plan.blocks as b, i (i)}
 					<li class={b.kind}>
@@ -340,25 +341,25 @@
 						<span class="what">
 							{#if b.kind === 'focus'}
 								<b>{itemById(b.itemId)?.title}</b> · {b.minutes} mnt
-								<span class="small muted">— {b.reason}</span>
+								<span class="small muted">— {t(b.reason)}</span>
 							{:else}
-								{b.kind === 'long_break' ? 'Jeda panjang' : 'Jeda'} {b.minutes} mnt ·
-								{b.suggestions.map((k) => suggestion(k).icon + ' ' + suggestion(k).title).join(', ')}
+								{b.kind === 'long_break' ? t('Jeda panjang') : t('Jeda')} {b.minutes} {t('mnt')} ·
+								{b.suggestions.map((k) => suggestion(k).icon + ' ' + t(suggestion(k).title)).join(', ')}
 							{/if}
 						</span>
 					</li>
 				{/each}
 			</ol>
 			<p class="muted small">
-				Pembagian waktu: {plan.shares
+				{t('Pembagian waktu:')} {plan.shares
 					.map((s) => `${itemById(s.id)?.title} ${Math.round(s.share * 100)}%`)
-					.join(' · ')}. Rencana menyesuaikan jawabanmu setelah tiap blok.
+					.join(' · ')}. {t('Rencana menyesuaikan jawabanmu setelah tiap blok.')}
 			</p>
 		</div>
 		<div class="row">
-			<button class="btn" onclick={() => go('hasil')}>Kembali ke hasil</button>
+			<button class="btn" onclick={() => go('hasil')}>{t('Kembali ke hasil')}</button>
 			<span class="spacer"></span>
-			<button class="btn primary" onclick={begin}>Mulai blok pertama</button>
+			<button class="btn primary" onclick={begin}>{t('Mulai blok pertama')}</button>
 		</div>
 	</section>
 {/if}
