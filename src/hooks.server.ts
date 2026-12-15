@@ -15,6 +15,9 @@ export const handle: Handle = async ({ event, resolve }) => {
 	if (!response.headers.has('Referrer-Policy'))
 		response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
 	response.headers.set('X-Request-Id', event.locals.requestId);
+	response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+	if (event.url.protocol === 'https:')
+		response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
 	if (event.url.pathname.startsWith('/api/') || event.url.pathname.startsWith('/auth/')) {
 		response.headers.set('Cache-Control', 'no-store');
 	}

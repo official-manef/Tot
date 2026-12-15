@@ -1,0 +1,35 @@
+# Deploy: Convex + Vercel + Google sign-in
+
+## Arsitektur keamanan
+
+| Rahasia | Disimpan di | Tidak pernah ada di |
+| --- | --- | --- |
+| `OLLAMA_API_KEY` (AI bawaan) | Env Convex | Vercel, browser, Git, log |
+| `BYOK_ENCRYPTION_KEY` | Env Convex | Vercel, browser, Git |
+| Kunci API pengguna (BYOK) | Tabel Convex `byokKeys`, terenkripsi AES-256-GCM, AAD = akun + penyedia | Browser (setelah disimpan), respons API, log |
+| `AUTH_CLIENT_SECRET`, `AUTH_SESSION_SECRET` | Env Vercel (Sensitive) | Convex, browser |
+
+- Semua fungsi Convex memeriksa identitas Google yang terverifikasi. Pemilik data diambil dari token, bukan dari browser.
+- AI hanya menjalankan tiga tugas tetap (`split`, `grill`, `coach`) dengan prompt di server. Klien tidak bisa mengirim prompt bebas, jadi kunci bersama tidak bisa dipakai sebagai chatbot umum.
+- Batas AI bawaan per orang per hari (`AI_USER_DAILY`), per menit (`AI_USER_PER_MINUTE`), dan batas total aplikasi per hari (`AI_GLOBAL_DAILY`). Kuota dicatat atomik sebelum memanggil model. Output dibatasi `AI_MAX_OUTPUT_TOKENS`.
+- Pesan error dari penyedia disaring sehingga kunci tidak pernah ikut terkirim.
+- Sesi login memakai cookie terenkripsi A256GCM, `HttpOnly`, dengan masa berlaku maksimal 1 jam (dari template). CSP ketat, HSTS, `X-Frame-Options: DENY`.
+
+## Langkah
+
+1. **Google OAuth client** (Google Cloud Console → APIs & Services → Credentials → OAuth client ID → Web application). Isi redirect URI `https://<domain-vercel>/auth/callback`.
+2. **Convex**: buat project, deploy fungsi (`bunx convex deploy`), lalu isi env sesuai [.env.convex.example](../.env.convex.example).
+3. **Vercel**: import repo, framework SvelteKit, lalu isi env sesuai [.env.vercel.example](../.env.vercel.example). `DEPLOY_TARGET` tidak perlu diisi (default `vercel`).
+4. **Cek**: buka situs → Masuk → Pengaturan menampilkan email, sinkron "tersimpan di akunmu", AI bawaan dengan sisa kuota, lalu tekan "Tes AI".
+
+Membuat secret acak (jalankan di terminal pribadi, jangan tempel hasilnya di chat):
+
+```sh
+bun -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
+```
+
+## Rotasi
+
+- `OLLAMA_API_KEY`: ganti di env Convex. Tidak perlu deploy ulang.
+- `BYOK_ENCRYPTION_KEY`: mengganti kunci ini membuat kunci pengguna lama tidak bisa dibuka, jadi pengguna harus menyimpan ulang kuncinya. `keyVersion` disiapkan untuk rotasi bertahap.
+- `AUTH_SESSION_SECRET`: mengganti kunci ini mengeluarkan semua sesi aplikasi.

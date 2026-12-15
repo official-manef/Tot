@@ -3,7 +3,7 @@ import { QUOTES, QUOTE_COUNT, pickQuote } from './quotes.ts';
 import { QUESTIONS } from './onboarding.ts';
 import { TAG_BY_KEY } from './tags.ts';
 import { SUGGESTIONS } from './suggestions.ts';
-import { extractJson } from '../ai/byok.ts';
+import { extractJson } from '../../convex/prompts.ts';
 
 test('exactly 100 unique quotes across three tones', () => {
 	expect(QUOTE_COUNT).toBe(100);

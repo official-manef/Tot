@@ -49,6 +49,7 @@ export interface Saved {
 	rhythm: string;
 	minutesAvailable: number;
 	run: FocusRun | null;
+	updatedAt?: number;
 }
 
 const KEY = 'pilih-prioritas:v2';
@@ -92,16 +93,23 @@ function load(): Saved {
 
 export const app = $state<Saved>(load());
 
-/** BYOK settings live in memory only and disappear on reload. */
-export const ai = $state({ provider: 'openai', model: '', key: '' });
+/** Which AI source the user picked: the shared default model or their own stored key. */
+export const ai = $state<{ mode: 'default' | 'byok' }>({ mode: 'default' });
+
+let afterSave: (() => void) | null = null;
+export function onSaved(fn: () => void) {
+	afterSave = fn;
+}
 
 export function save() {
 	if (typeof localStorage === 'undefined') return;
 	try {
+		app.updatedAt = Date.now();
 		localStorage.setItem(KEY, JSON.stringify($state.snapshot(app)));
 	} catch {
 		// Storage full or blocked: the session still works in memory.
 	}
+	afterSave?.();
 }
 
 export function resetAll() {

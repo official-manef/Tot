@@ -4,6 +4,7 @@
 	import { app, dayLog, save, type Stage } from '#lib/state/app.svelte.ts';
 	import { initEngine, rt } from '#lib/state/runtime.svelte.ts';
 	import { level, onToast, addWater } from '#lib/state/game.ts';
+	import { cloud } from '#lib/state/cloud.svelte.ts';
 	import Welcome from './Welcome.svelte';
 	import Onboarding from './Onboarding.svelte';
 	import Items from './Items.svelte';
@@ -63,6 +64,15 @@
 		<span class="lv">Lv {lv.level}</span>
 		<span class="bar"><span style="width:{(lv.into / lv.need) * 100}%"></span></span>
 	</div>
+	{#if cloud.enabled && !cloud.signedIn}
+		<a class="btn small" href="/auth/login" data-sveltekit-reload>Masuk</a>
+	{:else if cloud.signedIn}
+		<span class="sync" title={cloud.sync === 'error' ? cloud.syncError : 'Sinkron akun'}
+			>{cloud.sync === 'error' ? '⚠️' : cloud.sync === 'syncing' ? '⟳' : '☁️'}<span class="sr-only"
+				>Status sinkron: {cloud.sync}</span
+			></span
+		>
+	{/if}
 	<button class="btn ghost small" onclick={() => (settingsOpen = true)} aria-label="Pengaturan">⚙️</button>
 </header>
 
@@ -233,6 +243,9 @@
 		.name {
 			display: none;
 		}
+	}
+	.sync {
+		font-size: 1rem;
 	}
 	.brand,
 	.xp,

@@ -19,15 +19,17 @@
 		"dev": "vite dev",
 		"build": "vite build",
 		"prepare": "svelte-kit sync",
-		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && tsc --noEmit -p src/convex",
 		"dev:api": "cargo run --locked --manifest-path backend/Cargo.toml",
 		"test:api": "cargo test --locked --manifest-path backend/Cargo.toml",
 		"engine:build": "node scripts/build-engine.mjs",
 		"test:engine": "cargo test --locked --release --manifest-path engine/Cargo.toml",
-		"test:unit": "bun test src",
+		"test:unit": "bun test ./src/lib/engine ./src/lib/content && vitest run",
 		"test": "bun run test:engine && bun run test:api && bun run test:unit",
 		"lint:rust": "cargo clippy --locked --manifest-path engine/Cargo.toml --all-targets -- -D warnings && cargo clippy --locked --manifest-path backend/Cargo.toml --all-targets -- -D warnings && cargo fmt --manifest-path engine/Cargo.toml --check && cargo fmt --manifest-path backend/Cargo.toml --check",
-		"verify": "bun run check && bun run lint:rust && bun run test && bun run build"
+		"verify": "bun run check && bun run lint:rust && bun run test && bun run build",
+		"convex:dev": "convex dev",
+		"convex:codegen": "convex codegen"
 	},
 	"devDependencies": {
 		"@sveltejs/kit": "3.5.2",
@@ -40,10 +42,16 @@
 		"typescript": "6.0.3",
 		"svelte": "5.60.2",
 		"svelte-check": "4.8.0",
-		"vite": "8.4.2"
+		"vite": "8.4.2",
+		"convex-test": "0.0.76",
+		"vitest": "5.1.2"
 	},
 	"dependencies": {
-		"zod": "4.6.7"
+		"zod": "4.6.7",
+		"convex": "1.51.2",
+		"convex-svelte": "0.15.1",
+		"jose": "6.3.1",
+		"openid-client": "6.9.1"
 	},
 	"description": "Urutkan prioritas dengan memilih satu dari dua (mesin Rust/WASM), lalu fokus dengan ritme dan jeda otomatis."
 }
