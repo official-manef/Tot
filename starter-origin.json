@@ -1,0 +1,15 @@
+{
+	"source": "cfebd3b240126dd1f27a77528743f37743268ccd",
+	"starterVersion": "1.0.0",
+	"generator": 1,
+	"profile": "rust",
+	"slug": "pilih-prioritas",
+	"installed": {
+		"convex": false,
+		"storage": false,
+		"analytics": false,
+		"rust": true,
+		"demo": false
+	},
+	"lastMigration": null
+}

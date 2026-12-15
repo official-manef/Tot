@@ -1,0 +1,393 @@
+<script lang="ts">
+	import { flip } from 'svelte/animate';
+	import { tagLabel } from '#lib/content/tags.ts';
+	import { app, itemById, save, type Stage } from '#lib/state/app.svelte.ts';
+	import { analyze, rt } from '#lib/state/runtime.svelte.ts';
+	import { BADGES } from '#lib/state/game.ts';
+	import type { MergeResult } from '#lib/engine/types.ts';
+	let { go }: { go: (s: Stage) => void } = $props();
+
+	const a = $derived(rt.engine ? analyze({ checkpointsDone: 1e6 }) : null);
+	const top = $derived(a ? a.ranking.slice(0, app.topK) : []);
+	let copied = $state('');
+	let mergeText = $state('');
+	let merged = $state<MergeResult | null>(null);
+	let mergeErr = $state('');
+	let mergeTitles = $state<Record<string, string>>({});
+
+	function markdown(): string {
+		if (!a) return '';
+		const d = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+		const lines = [
+			`# Prioritas — ${d}`,
+			'',
+			`Keyakinan ${Math.round(a.certainty * 100)}% · konsistensi ${Math.round(a.consistency * 100)}% · ${app.decisions.length} jawaban.`,
+			'',
+			'## Fokus sekarang',
+			...top.map((r, i) => `${i + 1}. ${itemById(r.id)?.title}`),
+			'',
+			'## Urutan lengkap',
+			...a.ranking.map(
+				(r) =>
+					`${r.rank}. ${itemById(r.id)?.title} — skor ${Math.round(r.score)}, peringkat ${r.rankLo}–${r.rankHi}`
+			),
+			'',
+			'Dibuat dengan Pilih Prioritas (perbandingan berpasangan, Bradley–Terry–Davidson).'
+		];
+		return lines.join('\n');
+	}
+
+	function resultJson(): string {
+		if (!a) return '{}';
+		return JSON.stringify(
+			{
+				kind: 'pilih-prioritas/result',
+				version: 2,
+				date: new Date().toISOString(),
+				ranking: a.ranking.map((r) => ({ id: r.id, title: itemById(r.id)?.title, score: Math.round(r.score) })),
+				certainty: a.certainty,
+				consistency: a.consistency
+			},
+			null,
+			2
+		);
+	}
+
+	function listJson(): string {
+		return JSON.stringify(
+			{
+				kind: 'pilih-prioritas/list',
+				items: app.items.filter((i) => i.active).map((i) => ({ title: i.title, tags: i.tags }))
+			},
+			null,
+			2
+		);
+	}
+
+	async function copy(text: string, label: string) {
+		try {
+			await navigator.clipboard.writeText(text);
+			copied = label;
+		} catch {
+			copied = 'Gagal menyalin. Pilih teks lalu salin manual.';
+		}
+		setTimeout(() => (copied = ''), 2500);
+	}
+
+	function doMerge() {
+		mergeErr = '';
+		merged = null;
+		if (!rt.engine || !a) return;
+		try {
+			const chunks = mergeText
+				.split(/\n(?=\s*\{)/)
+				.map((s) => s.trim())
+				.filter(Boolean);
+			const titles: Record<string, string> = {};
+			const norm = (t: string) => t.toLowerCase().replace(/\s+/g, ' ').trim();
+			const mine = a.ranking.map((r) => {
+				const t = itemById(r.id)?.title ?? r.id;
+				titles[norm(t)] = t;
+				return norm(t);
+			});
+			const lists = [mine];
+			for (const c of chunks) {
+				const j = JSON.parse(c);
+				const list: { title?: string }[] = j.ranking ?? [];
+				if (!list.length) throw new Error('Tidak ada "ranking" di salah satu JSON.');
+				lists.push(
+					list.map((x) => {
+						const t = String(x.title ?? '');
+						titles[norm(t)] ??= t;
+						return norm(t);
+					})
+				);
+			}
+			if (lists.length < 2) throw new Error('Tempel minimal satu hasil orang lain.');
+			merged = rt.engine.merge(lists);
+			mergeTitles = titles;
+		} catch (e) {
+			mergeErr = e instanceof Error ? e.message : String(e);
+		}
+	}
+
+	function moreQuestions() {
+		app.extra += 5;
+		save();
+		go('duel');
+	}
+</script>
+
+{#if !a}
+	<p class="muted">Memuat…</p>
+{:else}
+	<section class="stack">
+		<div class="row">
+			<h2>Fokus sekarang</h2>
+			<span class="spacer"></span>
+			<span class="meter" title="Peluang bahwa {app.topK} teratas ini memang benar, berdasarkan jawabanmu"
+				>Yakin <b>{Math.round(a.certainty * 100)}%</b></span
+			>
+			<span class="meter" title="Jawaban tegas yang sejalan dengan urutan akhir"
+				>Konsisten <b>{Math.round(a.consistency * 100)}%</b></span
+			>
+		</div>
+
+		<ol class="focus">
+			{#each top as r, i (r.id)}
+				<li class="card" style="--d:{i * 90}ms">
+					<span class="medal">{['🥇', '🥈', '🥉'][i] ?? '🎯'}</span>
+					<div>
+						<b>{itemById(r.id)?.title}</b>
+						<div class="muted small">
+							{itemById(r.id)?.tags.map(tagLabel).join(' · ') || 'tanpa tag'} · {Math.round(r.pTop * 100)}% pasti
+							masuk {app.topK} besar
+						</div>
+					</div>
+				</li>
+			{/each}
+		</ol>
+
+		<div class="row">
+			<button class="btn primary" onclick={() => go('fokus')}>Mulai fokus sekarang</button>
+			<button class="btn" onclick={moreQuestions}>Tanya 5 lagi</button>
+			<button class="btn" onclick={() => copy(markdown(), 'Markdown tersalin (siap ditempel ke NOW.md)')}
+				>Salin Markdown</button
+			>
+			{#if copied}<span class="muted small" role="status">{copied}</span>{/if}
+		</div>
+
+		{#if a.certainty < 0.6}
+			<p class="note">
+				Urutan teratas belum mantap ({Math.round(a.certainty * 100)}%). Beberapa item masih berdekatan. Tambah 5
+				pertanyaan, atau terima bahwa keduanya sama-sama layak dan pilih yang lebih ringan dimulai.
+			</p>
+		{/if}
+
+		<div class="grid">
+			<div class="card">
+				<h3>Urutan lengkap</h3>
+				<ol class="full">
+					{#each a.ranking as r (r.id)}
+						<li animate:flip>
+							<span class="rk">{r.rank}</span>
+							<span class="nm">{itemById(r.id)?.title}</span>
+							<span class="ci muted small" title="Rentang peringkat 80%"
+								>{r.rankLo === r.rankHi ? `#${r.rankLo}` : `#${r.rankLo}–${r.rankHi}`}</span
+							>
+							<span class="sb"><span style="width:{r.score}%"></span></span>
+						</li>
+					{/each}
+				</ol>
+				{#if app.items.some((i) => !i.active)}
+					<p class="muted small">
+						Ditunda/dipecah: {app.items
+							.filter((i) => !i.active)
+							.map((i) => i.title)
+							.join(', ')}
+					</p>
+				{/if}
+			</div>
+
+			<div class="card">
+				<h3>Apa yang menggerakkan pilihanmu</h3>
+				{#if a.drivers.length === 0}
+					<p class="muted small">Beri tag pada item untuk melihat pola ini.</p>
+				{:else}
+					<ul class="drivers">
+						{#each a.drivers as d (d.tag)}
+							<li>
+								<span class="lbl">{tagLabel(d.tag)}</span>
+								<span class="axis">
+									<span
+										class="fill"
+										class:neg={d.revealed < 0}
+										style="left:{d.revealed < 0 ? 50 + d.revealed * 50 : 50}%;width:{Math.abs(d.revealed) * 50}%"
+									></span>
+									{#if d.stated !== null}
+										<span class="said" style="left:{50 + d.stated * 50}%" title="Yang kamu katakan di awal"></span>
+									{/if}
+								</span>
+							</li>
+						{/each}
+					</ul>
+					<p class="muted small">Batang = pola dari pilihanmu. Garis tipis = yang kamu katakan di awal.</p>
+				{/if}
+				<p class="muted small">
+					{a.flips} jawaban berubah saat dicek ulang · {a.cycles.length} putaran pilihan tersisa · peluang seri ν={a.tieNu.toFixed(
+						2
+					)}
+				</p>
+			</div>
+		</div>
+
+		<div class="card stack">
+			<h3>Bagikan dan gabungkan</h3>
+			<p class="muted small">
+				Kirim daftar ke orang lain supaya mereka menilai item yang sama di perangkatnya. Lalu tempel hasil mereka di
+				sini untuk digabung (skor Borda + tingkat kesepakatan Kendall W).
+			</p>
+			<div class="row">
+				<button class="btn small" onclick={() => copy(listJson(), 'Daftar tersalin')}>Salin daftar (JSON)</button>
+				<button class="btn small" onclick={() => copy(resultJson(), 'Hasil tersalin')}>Salin hasilku (JSON)</button>
+			</div>
+			<label class="field"
+				>Tempel hasil orang lain (boleh beberapa JSON berurutan)
+				<textarea bind:value={mergeText}></textarea>
+			</label>
+			<div class="row"><button class="btn small" onclick={doMerge} disabled={!mergeText.trim()}>Gabungkan</button></div>
+			{#if mergeErr}<p class="err small" role="alert">{mergeErr}</p>{/if}
+			{#if merged}
+				<p>
+					<b>Kesepakatan:</b>
+					{merged.kendallW === null
+						? 'belum bisa dihitung (item bersama kurang)'
+						: `${Math.round(merged.kendallW * 100)}% (Kendall W, ${merged.commonItems} item bersama)`}
+				</p>
+				<ol>
+					{#each merged.items as m (m.id)}
+						<li>
+							{mergeTitles[m.id] ?? m.id} — skor {Math.round(m.score)} · {m.voters} orang{m.spread > 0.3
+								? ' · pendapat terbelah'
+								: ''}
+						</li>
+					{/each}
+				</ol>
+			{/if}
+		</div>
+
+		{#if app.badges.length}
+			<div class="card">
+				<h3>Lencana</h3>
+				<div class="chips">
+					{#each BADGES.filter((b) => app.badges.includes(b.key)) as b (b.key)}
+						<span class="chip" title={b.text}>{b.icon} {b.title}</span>
+					{/each}
+				</div>
+			</div>
+		{/if}
+	</section>
+{/if}
+
+<style>
+	.meter {
+		background: var(--muted);
+		border-radius: 999px;
+		padding: 0.2rem 0.75rem;
+		font-size: 0.9rem;
+	}
+	.focus {
+		list-style: none;
+		padding: 0;
+		margin: 0;
+		display: grid;
+		gap: 0.6rem;
+	}
+	.focus li {
+		display: flex;
+		gap: 0.9rem;
+		align-items: center;
+		animation: rise 450ms ease both;
+		animation-delay: var(--d);
+	}
+	.focus li:first-child {
+		border-color: var(--primary);
+	}
+	@keyframes rise {
+		from {
+			opacity: 0;
+			transform: translateY(14px) scale(0.98);
+		}
+	}
+	.medal {
+		font-size: 1.8rem;
+	}
+	.note {
+		background: color-mix(in oklch, var(--xp) 18%, var(--card));
+		border-radius: var(--radius);
+		padding: 0.75rem 1rem;
+	}
+	.grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
+		gap: 1rem;
+	}
+	.full {
+		list-style: none;
+		padding: 0;
+		margin: 0;
+		display: grid;
+		gap: 0.4rem;
+	}
+	.full li {
+		display: grid;
+		grid-template-columns: 1.6rem 1fr auto;
+		gap: 0.1rem 0.5rem;
+		align-items: center;
+	}
+	.rk {
+		font-weight: 800;
+		color: var(--muted-fg);
+	}
+	.sb {
+		grid-column: 2 / 4;
+		height: 0.3rem;
+		background: var(--muted);
+		border-radius: 999px;
+		overflow: hidden;
+	}
+	.sb span {
+		display: block;
+		height: 100%;
+		background: var(--primary);
+	}
+	.drivers {
+		list-style: none;
+		padding: 0;
+		display: grid;
+		gap: 0.5rem;
+	}
+	.drivers li {
+		display: grid;
+		grid-template-columns: 9rem 1fr;
+		align-items: center;
+		gap: 0.5rem;
+		font-size: 0.9rem;
+	}
+	.axis {
+		position: relative;
+		height: 0.7rem;
+		background: var(--muted);
+		border-radius: 999px;
+	}
+	.axis::after {
+		content: '';
+		position: absolute;
+		left: 50%;
+		top: -2px;
+		bottom: -2px;
+		width: 1px;
+		background: var(--muted-fg);
+	}
+	.fill {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		background: var(--good);
+		border-radius: 999px;
+	}
+	.fill.neg {
+		background: var(--bad);
+	}
+	.said {
+		position: absolute;
+		top: -4px;
+		bottom: -4px;
+		width: 3px;
+		background: var(--fg);
+		border-radius: 2px;
+	}
+	.err {
+		color: var(--bad);
+	}
+</style>
