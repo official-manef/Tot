@@ -1,6 +1,6 @@
 # Pilih Prioritas
 
-Urutkan prioritas dengan menjawab "ini atau itu", lalu fokus dengan ritme dan jeda yang diatur otomatis.
+Urutkan prioritas dengan menjawab "this or that", lalu fokus dengan ritme dan jeda yang diatur otomatis.
 
 - **Pilih satu dari dua.** Mesin hitung Rust (Bradley–Terry–Davidson Bayesian) memilih pertanyaan yang paling banyak mengurangi keraguan, jadi waktu sedikit tetap efektif. Kamu bisa menjawab "sama penting".
 - **Checkpoint setiap 5 jawaban.** Mesin mengecek nilai yang kamu katakan dan pilihanmu yang sebenarnya, pilihan yang berputar (A > B > C > A), dan jawaban yang janggal.
