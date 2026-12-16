@@ -53,7 +53,7 @@
 	.grip span {position:absolute;top:7px;left:50%;transform:translateX(-50%);width:38px;height:5px;background:#ac9ebf;border-radius:8px}
 	.close {border-radius:50%;font-size:1.15rem}
 	.content {overflow-y:auto;min-height:0;overscroll-behavior:contain;scroll-padding:16px;padding:1rem max(1rem,env(safe-area-inset-right)) calc(1.25rem + env(safe-area-inset-bottom)) max(1rem,env(safe-area-inset-left))}
-	@media(min-width:821px){.sheet{inset:0;margin:auto;border-radius:22px;max-height:85dvh}.grip{display:none}}
+	@media(min-width:961px){.sheet{inset:0;margin:auto;border-radius:22px;max-height:85dvh}.grip{display:none}}
 	@media(prefers-reduced-motion:no-preference){.sheet[open]{animation:slide .18s ease-out}}
 	@keyframes slide {from{transform:translateY(22px);opacity:.4}}
 </style>

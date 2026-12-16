@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Sheet from './Sheet.svelte';
 	import { MediaQuery } from 'svelte/reactivity';
-	const phone = new MediaQuery('(max-width: 820px)');
+	const phone = new MediaQuery('(max-width: 960px)');
 	let drawer = $state<'steps'|'tools'|'progress'|null>(null);
 	let pane:HTMLElement;
 	let offline = $state(false);
@@ -24,6 +24,12 @@
 		drawer=Math.abs(x)>Math.abs(y)?(x<0?'tools':'progress'):(y<0?'steps':'progress');
 	}
 	onMount(()=>{
+		// The cached guest shell may have been built in a different language.
+		if (!navigator.onLine) {
+			const saved = document.cookie.match(/(?:^|; *)pp_lang=(id|en)(?:;|$)/)?.[1];
+			i18n.locale = saved==='id'||saved==='en' ? saved : navigator.language.startsWith('id')?'id':'en';
+			document.documentElement.lang=i18n.locale;
+		}
 		const viewport=window.visualViewport;
 		const root=document.documentElement;
 		let frame=0;
@@ -279,7 +285,7 @@
 		<Sheet title={drawer==='steps'?'Menu':drawer==='tools'?(id?'Lainnya':'More'):(id?'Progres hari ini':'Today')} close={()=>drawer=null}>
 			{#if drawer==='steps'}
 				{@render navigation()}
-				<p class="hint">{id?'Tahan Menu, lalu geser ke atas untuk memilih halaman, ke kiri untuk alat, atau ke kanan atau bawah untuk melihat progres. Tarik pegangan panel ke bawah untuk menutup.':'Hold Menu and drag up for pages, left for tools, or right or down for progress. Drag the sheet handle down to close.'}</p>
+				<p class="hint">{id?'Tahan Menu, lalu geser ↑ untuk pindah halaman, ← untuk alat, atau → dan ↓ untuk progres. Tarik pegangan panel ke bawah untuk menutup.':'Hold Menu and drag up for pages, left for tools, or right or down for progress. Drag the sheet handle down to close.'}</p>
 			{:else if drawer==='tools'}
 				<div class="controlGrid">{@render controls()}
 					<button class="btn" onclick={()=>go('mulai')}>{t('Ke awal')}</button>
@@ -521,14 +527,14 @@
 	.hint {margin:1.1rem 0 0;color:var(--muted-fg);font-size:.92rem}
 	.controlGrid {display:grid;grid-template-columns:1fr 1fr;gap:.8rem}
 	.controlGrid :is(button,a) {min-height:48px;justify-content:center;border:1px solid #cbbfdf;background:white;border-radius:14px;text-decoration:none;font-weight:600;font-size:1rem;box-shadow:none}
-	.controlGrid .settings {grid-column:1/-1}
+	.controlGrid .settings {gap:.4rem}
 	progress {width:100%;accent-color:var(--primary)}
 	.rail {display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:.5rem;background:var(--card);border-top:1px solid #d4cae1;padding:6px max(12px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
 	.rail button {display:grid;place-items:center;align-content:center;gap:2px;background:none;border:0;min-height:50px;font-size:.8rem;font-weight:600}
 	.rail svg {width:22px;height:22px;stroke:currentColor;stroke-width:2.25;stroke-linecap:round;fill:none}
 	.rail .handle {background:var(--primary-soft);color:var(--primary-2);border-radius:17px;font-size:1rem;touch-action:none;user-select:none;-webkit-touch-callout:none}
 	.handle span {height:4px;width:32px;background:currentColor;border-radius:5px}
-	@media(max-width:820px){
+	@media(max-width:960px){
 		.shell {position:fixed;inset:var(--tot-y,0px) 0 auto;height:var(--tot-h,100dvh)}
 		.top {position:static;min-height:52px;gap:.8rem;padding:calc(8px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left));background:var(--card);border-bottom:1px solid #d7cde4}
 		.xp {display:grid;gap:1px 8px}.bar{width:100%}.points {display:inline}
@@ -542,16 +548,23 @@
 		.toasts {bottom:calc(74px + env(safe-area-inset-bottom))}
 		.shell:has(:global(input:focus)) .rail {display:none}
 	}
-	@media(max-height:465px) and (max-width:820px){
+	@media(max-height:465px) and (max-width:960px){
 		.top {min-height:40px;padding-block:calc(3px + env(safe-area-inset-top)) 3px}
 		.rail button {min-height:44px}
 		.rail {padding-block:2px calc(2px + env(safe-area-inset-bottom))}
 	}
 
 
-	@media(max-width:820px){
+	@media(max-width:960px){
 		.stage {height:100%;min-height:0}
 		.stage > :global(section:not(.tasks)) {padding-bottom:1rem}
 	}
 
+@media(max-width:960px){
+		.top .caption {line-height:1.16}
+		.rail button {color:var(--fg)}
+		.controlGrid :is(button,a) {min-width:0;overflow-wrap:anywhere;padding:.55rem .35rem;white-space:normal}
+		.controlGrid .settings {display:flex;align-items:center}
+		.toasts {top:auto}
+	}
 </style>

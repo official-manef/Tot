@@ -197,7 +197,7 @@
 			<button class="btn small" onclick={() => EXAMPLE.forEach(([title, tags]) => add(t(title), [...tags]))}>{t('Pakai contoh')}</button>
 		{/if}
 		<span class="spacer"></span>
-		<span class="muted small">{t('{n} aktif · maks {m}', { n: active.length, m: MAX })}</span>
+		<span class="muted small" class:empty={!app.items.length}>{t('{n} aktif · maks {m}', { n: active.length, m: MAX })}</span>
 	</div>
 	{#if !app.items.length}
 		<div class="budget">
@@ -418,7 +418,7 @@
 	.task-edit summary {display:flex;min-height:44px;align-items:center;justify-content:space-between}
 	.task-edit summary::after {content:'+'}
 	.task-edit details[open] summary::after {content:'−'}
-	@media(max-width:820px) {
+	@media(max-width:960px) {
 		.tasks {gap:.7rem;display:flex;flex-direction:column;height:100%;min-height:0}
 		.tasks > :not(.list){flex:none}
 		.tasks .list {flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;align-content:start;padding:2px 2px .75rem}
@@ -437,7 +437,7 @@
 		.slots {display:none}
 		.add input {border-width:2px}
 	}
-	@media(max-width:820px) and (max-height:600px) {
+	@media(max-width:960px) and (max-height:600px) {
 		.tasks {height:auto;min-height:100%}
 		.tasks .list {overflow:visible;flex:auto}
 		.mission p,.mission :global(svg) {display:none}
@@ -450,4 +450,24 @@
 	.budget .chip {padding:.3rem .6rem;min-width:44px}
 	.tasks:has(.add input:focus) .budget {display:none}
 
+
+	@media(max-width:960px){
+		.imports .empty {display:none}
+		.imports {gap:.5rem;justify-content:space-between}
+		.imports button {border:1px solid #d5c9e1;border-radius:.85rem;padding:0 .55rem;justify-content:center;background:#fffaf9}
+		.imports button:first-child {flex:1 0 auto}
+		.imports .small {font-size:.86rem}
+		.budget {padding:.95rem}
+		.budget .chips {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.35rem}
+		.budget .chip {font-size:.85rem;padding:.2rem .1rem;min-width:0;line-height:1.15}
+		.budget h3 {margin-bottom:.5rem}
+		.budget p {margin:0 0 1rem}
+		.imports .muted {text-align:right}
+	}
+	@media(max-width:360px) {
+		.imports .small {font-size:.81rem}
+		.imports button {padding-inline:.4rem}
+		.budget {padding:.75rem}
+	}
+ 
 </style>

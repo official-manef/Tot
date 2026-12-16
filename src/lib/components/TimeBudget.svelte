@@ -131,4 +131,22 @@
 		.chips.big .chip {min-width:0}
 	}
 
+
+	@media(max-width:560px) {
+		.narrow {gap:.8rem}
+		.narrow p {margin:0}
+		.narrow h2,.narrow h3 {margin:0 0 .4rem}
+		.narrow .big .chip {font-size:.95rem;min-height:44px}
+		.est {padding:.75rem}
+		.est summary {padding:.55rem 0}
+	}
+	@media(max-width:560px) and (max-height:740px) {
+		.narrow {gap:.55rem}
+		.narrow h2 {font-size:1.22rem}
+		.narrow p {font-size:.9rem}
+		.narrow .chips:not(.big) {grid-template-columns:repeat(4,minmax(0,1fr));gap:.35rem}
+		.narrow .chips:not(.big) .chip {padding:.25rem;font-size:.82rem}
+		.est .big :global(svg) {display:none}
+	}
+ 
 </style>

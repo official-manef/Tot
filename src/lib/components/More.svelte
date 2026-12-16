@@ -3,7 +3,7 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import Sheet from './Sheet.svelte';
 	let {title, children}: {title:string; children:Snippet}=$props();
-	const phone=new MediaQuery('(max-width: 820px)');
+	const phone=new MediaQuery('(max-width: 960px)');
 	let open=$state(false);
 </script>
 {#if phone.current}
