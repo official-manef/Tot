@@ -1,4 +1,5 @@
 <script lang="ts">
+	import More from './More.svelte';
 	import Spark from './Spark.svelte';
 	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
 	import { app, save, type Stage } from '#lib/state/app.svelte.ts';
@@ -32,7 +33,7 @@
 	{#if n !== 2}
 	<div>
 		<h2>{i18n.locale === 'id' ? 'Berapa menit untuk mengurutkan tugas?' : 'How long can you spend sorting tasks?'}</h2>
-		<p class="muted">{i18n.locale === 'id' ? 'Pilih waktu untuk membandingkan tugas. Waktu mengerjakannya kamu atur setelah melihat hasil.' : 'This is time to compare tasks. You’ll plan your work time after you see the results.'}</p>
+		<p class="muted">{i18n.locale === 'id' ? 'Ini waktu untuk memilih prioritas. Durasi kerja diatur nanti.' : 'This is time to compare tasks. You’ll plan your work time after you see the results.'}</p>
 	</div>
 	<div class="chips big" role="radiogroup" aria-label={t('Menit')}>
 		{#each MINUTES as m (m)}
@@ -69,6 +70,7 @@
 			</div>
 		</div>
 	{:else if b}
+		<More title={'±'+b.planned+(i18n.locale==='id'?' pertanyaan · Lihat estimasi':' questions · View estimate')}>
 		<div class="card est">
 			<div class="big"><Spark size={60}/>±{b.planned}</div>
 			<div>
@@ -80,6 +82,7 @@
 				<p class="verdict">→ {t(b.verdict)}</p>
 			</div>
 		</div>
+		</More>
 	{/if}
 
 	<div class="row">
@@ -149,4 +152,10 @@
 		.est .big :global(svg) {display:none}
 	}
  
+@media(max-width:560px) and (max-height:665px){
+		.narrow h3 {font-size:1rem}
+		.narrow .row .btn {font-size:.91rem}
+		.narrow .chips.big {gap:.35rem}
+		.narrow h2 {font-size:1.15rem}
+	}
 </style>

@@ -568,4 +568,21 @@
 		.runner .row + p.muted.small {display:none}
 	}
  
+
+	@media(max-width:560px) and (max-height:760px){
+		.stack {gap:.6rem}
+		.stack p {margin:0;font-size:.92rem}
+		.stack h2,.stack h3 {margin:0 0 .35rem}
+		.stack .opt {min-height:4.4rem;padding:.55rem;align-content:center}
+		.stack .chips {gap:.35rem}
+		.stack .chips .chip {padding:.25rem .4rem;font-size:.82rem}
+		.stack details summary {margin:0}
+	}
+	@media(max-width:560px) and (max-height:665px){
+		.stack .opt .muted {display:none}
+		.stack .opt {min-height:3.5rem}
+		.stack {gap:.4rem}
+		.stack h3 {font-size:.96rem}
+		.stack .plan-actions .btn {font-size:.875rem;padding:.4rem}
+	}
 </style>

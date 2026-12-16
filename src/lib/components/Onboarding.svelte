@@ -149,4 +149,19 @@
 	.progress {height:.8rem;border:2px solid var(--line)}
 	@media(max-width:520px){.pair {grid-template-columns:1fr;gap:.5rem}.opt {width:100%;min-height:6rem}.or,kbd {display:none}}
 
+
+	@media(max-width:960px) and (max-height:820px){
+		.progress {margin-bottom:.9rem}
+		.coach :global(svg) {width:46px;height:46px}
+		.wrap p {margin-bottom:.55rem}
+		.pair {margin:.65rem 0}
+		.opt {min-height:4.6rem;grid-template-columns:auto 1fr;padding:.65rem 1rem;gap:.6rem}
+		.ic {font-size:1.55rem}
+		kbd {display:none}
+	}
+	@media(max-height:640px) and (max-width:960px){
+		.coach {display:none}
+		.wrap h2 {font-size:1.21rem}
+		.opt {min-height:3.65rem;padding:.35rem 1rem}
+	}
 </style>
