@@ -204,7 +204,8 @@
 		max-height: calc(100vh - 2rem);
 		border: var(--bw2) solid var(--line);
 		border-radius: var(--radius);
-		background: var(--bg);
+		background: var(--card);
+		box-shadow:var(--shadow);
 		color: var(--fg);
 		padding: 1.25rem;
 	}

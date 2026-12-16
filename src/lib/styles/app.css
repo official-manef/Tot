@@ -9,26 +9,26 @@
 	--sh: 4px;
 	--line: #2b2140;
 	--bg: #2a1f4d;
-	--sky1: #ffe9c2;
-	--sky2: #ffd0e1;
-	--sky3: #f3d8ff;
+	--sky1: #fff6df;
+	--sky2: #f9ebff;
+	--sky3: #e8e5ff;
 	--fg: #2b2140;
-	--card: #fffaf2;
+	--card: #fffdf9;
 	--surface: #ffffff;
 	--muted: #eadff3;
 	--muted-fg: #5f5474;
 	--border: var(--line);
-	--primary: #7b5cff;
-	--primary-2: #5b3fe0;
+	--primary: #6041d8;
+	--primary-2: #4931b4;
 	--primary-fg: #ffffff;
 	--primary-soft: #ece4ff;
 	--hi: #ffe066;
 	--xp: #3aa0ff;
-	--good: #22a861;
+	--good: #13724e;
 	--good-bg: #d9f7e6;
-	--bad: #e5484d;
+	--bad: #ac2b44;
 	--bad-bg: #ffe1e1;
-	--ring: #5b3fe0;
+	--ring: #4931b4;
 	--shadow: 0 var(--sh) 0 var(--line);
 	--shadow-sm: 0 3px 0 var(--line);
 	--touch: 2.75rem;
@@ -235,4 +235,26 @@ label.field {
 .px,
 kbd {
 	font-family: var(--font-px);
+}
+
+/* Shared controls for the journey, dialogs and reference pages. */
+body {overflow-wrap:anywhere}
+button, a, summary {touch-action:manipulation}
+summary {cursor:pointer}
+.stack, .row > *, .card, .stage, .layout > *, .grid > * {min-width:0}
+.stack {grid-template-columns:minmax(0,1fr)}
+.btn.primary {min-height:3.25rem;box-shadow:0 4px var(--line), inset 0 -5px #362597,inset 0 2px #9981ff;text-decoration:none}
+.btn.primary:active {transform:translateY(3px);box-shadow:0 1px var(--line)}
+.btn.small,.chip {min-height:44px}
+.chip[aria-pressed=true],.chip[aria-checked=true] {background:var(--hi);border-color:var(--line);box-shadow:var(--shadow-sm)}
+dialog {max-width:calc(100vw - 1.5rem);max-height:90dvh;overscroll-behavior:contain}
+dialog::backdrop {background:#21194099}
+@media(max-width:560px){
+	.card {padding:1rem}
+	input,textarea,select {font-size:1rem}
+	.btn {line-height:1.25}
+	.row {gap:.6rem}
+}
+@media(prefers-reduced-motion:reduce) {
+	*, *::before, *::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }

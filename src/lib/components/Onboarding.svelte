@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Spark from './Spark.svelte';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { fly } from 'svelte/transition';
 	import { QUESTIONS, type Choice } from '#lib/content/onboarding.ts';
@@ -30,7 +31,7 @@
 	}
 
 	function onkey(e: KeyboardEvent) {
-		if (!q) return;
+		if (!q || e.repeat || document.querySelector('dialog[open]')) return;
 		if (e.key === 'ArrowLeft') pick(q.a, q.b);
 		else if (e.key === 'ArrowRight') pick(q.b, q.a);
 		else if (e.key === 'ArrowDown') next();
@@ -41,6 +42,7 @@
 
 <section class="wrap">
 	{#if q}
+		<div class="coach"><Spark size={72}/></div>
 		<p class="muted small">{t('Kenalan {i} dari {n}', { i: i + 1, n: QUESTIONS.length })} · {q.kind === 'value' ? t('nilai') : t('gaya kerja')}</p>
 		<div class="progress"><span style="width:{(i / QUESTIONS.length) * 100}%"></span></div>
 		{#key q.id}
@@ -141,4 +143,10 @@
 			display: none;
 		}
 	}
+
+	.coach {display:grid;place-items:center}
+	.wrap {margin:.3rem auto}
+	.progress {height:.8rem;border:2px solid var(--line)}
+	@media(max-width:520px){.pair {grid-template-columns:1fr;gap:.5rem}.opt {width:100%;min-height:6rem}.or,kbd {display:none}}
+
 </style>

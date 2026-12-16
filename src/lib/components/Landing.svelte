@@ -2,6 +2,7 @@
 	import type { Locale } from '#lib/i18n/locale.ts';
 	import { HOME_PATH, HOW_PATH, LANDING } from '#lib/seo/copy.ts';
 	import { BRAND, origin, PUBLISHER } from '#lib/seo/site.ts';
+	import World from './World.svelte';
 	import Seo from './Seo.svelte';
 
 	let { locale }: { locale: Locale } = $props();
@@ -75,11 +76,13 @@
 
 <main class="landing">
 	<section class="hero">
-		<div class="gems" aria-hidden="true"><img src="/favicon.svg" alt="" width="64" height="64" /></div>
-		<h1>{c.h1}</h1>
-		<p class="lead">{c.lead}</p>
-		<p><a class="btn primary big" href="/app" onclick={() => remember(locale)}>{c.cta}</a></p>
-		<p class="muted small">{c.ctaNote}</p>
+		<div class="scene"><World /></div>
+		<div class="intro">
+			<h1>{locale === 'id' ? 'Mana duluan?' : 'What comes first?'}</h1>
+			<p class="lead">{locale === 'id' ? 'Tulis dua tugas. Pilih satu yang lebih penting. Mulai fokus.' : 'List two tasks. Pick the one that matters more. Start a focus session.'}</p>
+			<p><a class="btn primary big" href="/app?start=list" onclick={() => remember(locale)}>{locale === 'id' ? 'Mulai memilih' : 'Start choosing'} <span aria-hidden="true">→</span></a></p>
+			<p class="muted small">{c.ctaNote}</p>
+		</div>
 	</section>
 
 	<section aria-labelledby="how">
@@ -176,14 +179,6 @@
 		font-size: 1.1rem;
 		text-decoration: none;
 	}
-	.gems {
-		font-size: 1.8rem;
-		color: var(--primary);
-		letter-spacing: 0.4rem;
-	}
-	.gems img {
-		image-rendering: pixelated;
-	}
 	.gem {
 		image-rendering: pixelated;
 		vertical-align: -4px;
@@ -247,4 +242,24 @@
 		text-align: center;
 		padding: 1.5rem;
 	}
+
+	.hero { max-width:none; display:grid; grid-template-columns:1.2fr 1fr; align-items:center; gap:clamp(1rem,4vw,3rem); text-align:left; margin:2.5rem 0 1rem; }
+	.scene { border:3px solid var(--line); border-radius:24px; box-shadow:0 6px var(--line); overflow:hidden }
+	.intro h1 {font-size:clamp(2.1rem,4.8vw,3.6rem);line-height:1}
+	.intro .big {margin-top:.5rem;min-width:75%;color:white}
+	.brand {color:var(--fg)}
+	nav a {min-height:44px;display:flex;align-items:center;font-weight:600}
+	.steps li {box-shadow:var(--shadow-sm);padding:1.25rem}
+	.steps b {font-size:1.16rem}
+	@media(max-width:760px) {
+		.bar {padding:.5rem 1rem;flex-wrap:wrap;gap:0 .35rem}
+		.landing {padding:0 1rem 3rem;gap:2rem;max-width:32rem}
+		.hero {grid-template-columns:1fr;text-align:center;margin:.5rem 0 0;gap:1.6rem}
+		.intro .big {width:100%}
+		.lead {font-size:1.05rem}
+		.steps li {grid-template-columns:auto 1fr;column-gap:1rem}
+		.steps .n {grid-row:span 2}
+		nav {white-space:normal}
+	}
+
 </style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Spark from './Spark.svelte';
 	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
 	import { onDestroy } from 'svelte';
 	import { fly, scale } from 'svelte/transition';
@@ -96,14 +97,16 @@
 
 	function completeFocus(early = false) {
 		if (!app.run || app.run.phase !== 'focus') return;
-		const mins = early ? Math.max(1, Math.round((Date.now() - app.run.startedAt) / 60000)) : app.run.minutes;
+		const mins = early ? Math.min(app.run.minutes, Math.max(0, Math.round((Date.now() - app.run.startedAt) / 60000))) : app.run.minutes;
 		const d = dayLog();
-		d.cycles += 1;
+		if (mins > 0) d.cycles += 1;
 		d.minutes += mins;
 		app.run.phase = 'ask';
-		app.run.cyclesOnItem += 1;
-		gain(XP.focus);
-		award('fokus1');
+		if (mins > 0) {
+			app.run.cyclesOnItem += 1;
+			gain(early ? Math.ceil(XP.focus * mins / app.run.minutes) : XP.focus);
+			award('fokus1');
+		}
 		if (d.cycles >= 4) award('fokus4');
 		save();
 		chime();
@@ -226,6 +229,7 @@
 			</div>
 			<p class="muted small">{t('Satu tab, satu tugas. Kalau ide lain muncul, catat dan kembali.')}</p>
 		{:else if run.phase === 'ask'}
+			<div class="cheer"><Spark size={96} celebrate/></div>
 			<h2 class="now">{t('Blok selesai. Gimana rasanya?')}</h2>
 			<p class="muted">{t('Jawabanmu menentukan: lanjut, ganti proyek, atau istirahat lebih lama.')}</p>
 			<div class="feel">
@@ -288,7 +292,7 @@
 	<section class="stack">
 		{#if summary}
 			<div class="card done" in:scale>
-				<div class="big">🌿</div>
+				<div class="big cheer"><Spark size={94} celebrate/></div>
 				<p><b>{t(summary)}</b></p>
 				<p class="muted">
 					{t('Hari ini {c} blok, {m} menit fokus, {w} gelas air.', { c: today?.cycles ?? 0, m: today?.minutes ?? 0, w: today?.water ?? 0 })}
@@ -359,7 +363,7 @@
 		<div class="row">
 			<button class="btn" onclick={() => go('hasil')}>{t('Kembali ke hasil')}</button>
 			<span class="spacer"></span>
-			<button class="btn primary" onclick={begin}>{t('Mulai blok pertama')}</button>
+			<button class="btn primary" disabled={!plan.blocks.some(b => b.kind === 'focus')} onclick={begin}>{t('Mulai blok pertama')}</button>
 		</div>
 	</section>
 {/if}
@@ -529,4 +533,12 @@
 		font-variant-numeric: tabular-nums;
 		color: var(--muted-fg);
 	}
+
+	.cheer {display:grid;place-items:center}
+	.runner {background:var(--card);border:var(--bw) solid var(--line);border-radius:24px;box-shadow:var(--shadow);padding:clamp(.75rem,3vw,2rem)}
+	.ringwrap {max-width:100%;aspect-ratio:1;height:auto}
+	section.stack {max-width:46rem;margin:auto}
+	section.stack > .row:last-child {position:sticky;bottom:0;padding:.75rem 0 calc(.75rem + env(safe-area-inset-bottom));background:var(--sky3)}
+	@media(max-width:520px){section.stack > .row:last-child .btn {flex:1;font-size:.9rem;padding:.4rem}.runner .row button {width:100%}}
+
 </style>

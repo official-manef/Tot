@@ -1,11 +1,18 @@
 <script lang="ts">
-	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import Spark from './Spark.svelte';
+	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
 	import { app, save, type Stage } from '#lib/state/app.svelte.ts';
 	import { analyze, rt } from '#lib/state/runtime.svelte.ts';
 	let { go }: { go: (s: Stage) => void } = $props();
 
 	const MINUTES = [1, 3, 5, 10, 15];
-	const TOPS = [1, 3, 5];
+	const TOPS = $derived([1, 2, 3, 5].filter(k => k < n));
+	$effect(() => {
+		if (n >= 2 && !TOPS.includes(app.topK)) {
+			app.topK = 1;
+			save();
+		}
+	});
 	const n = $derived(app.items.filter((i) => i.active).length);
 	const preview = $derived(rt.engine ? analyze({ decisions: [], checkpointsDone: 0, extra: 0 }) : null);
 	const b = $derived(preview?.budget);
@@ -23,10 +30,8 @@
 
 <section class="stack narrow">
 	<div>
-		<h2>{t('Berapa menit untuk menentukan prioritas?')}</h2>
-		<p class="muted">
-			{t('Makin lama, makin yakin urutannya. Mesin memilih pertanyaan yang paling banyak mengurangi keraguan, jadi waktu sedikit tetap dipakai sebaik-baiknya.')}
-		</p>
+		<h2>{i18n.locale === 'id' ? 'Mau pilih berapa menit?' : 'How long do you have?'}</h2>
+		<p class="muted">{i18n.locale === 'id' ? 'Mulai dari satu menit. Kamu bisa berhenti lebih awal.' : 'Try one minute. You can finish early.'}</p>
 	</div>
 	<div class="chips big" role="radiogroup" aria-label={t('Menit')}>
 		{#each MINUTES as m (m)}
@@ -38,7 +43,7 @@
 
 	<div>
 		<h3>{t('Berapa yang mau difokuskan sekarang?')}</h3>
-		<p class="muted small">{t('Batas kerja paralel. Tiga adalah titik aman untuk kebanyakan orang.')}</p>
+		
 		<div class="chips" role="radiogroup" aria-label={t('Jumlah fokus')}>
 			{#each TOPS as tk (tk)}
 				<button
@@ -53,13 +58,13 @@
 
 	{#if b}
 		<div class="card est">
-			<div class="big">±{b.planned}</div>
+			<div class="big"><Spark size={60}/>±{b.planned}</div>
 			<div>
 				<b>{t('pertanyaan dalam {m} menit', { m: Math.round(app.budgetS / 60) })}</b>
-				<p class="muted small">
+				<details class="muted small"><summary>{i18n.locale === 'id' ? 'Rincian estimasi' : 'Estimate details'}</summary>
 					{t('{n} item. Urutan lengkap butuh ±{f} pertanyaan (≈{fm} menit); menentukan {k} teratas cukup ±{q} (≈{qm} menit).', { n, f: b.fullOrderQuestions, fm: minutesFor(b.fullOrderQuestions), k: app.topK, q: b.topKQuestions, qm: minutesFor(b.topKQuestions) })}
 					{t('Estimasi menyesuaikan kecepatanmu menjawab.')}
-				</p>
+				</details>
 				<p class="verdict">→ {t(b.verdict)}</p>
 			</div>
 		</div>
@@ -69,7 +74,7 @@
 		<button class="btn" onclick={() => go('daftar')}>{t('Kembali')}</button>
 		<span class="spacer"></span>
 		<button class="btn primary" disabled={n < 2} onclick={() => go('duel')}
-			>{app.decisions.length ? 'Lanjut memilih' : 'Mulai memilih'}</button
+			>{i18n.locale === 'en' ? (app.decisions.length ? 'Resume' : 'Start choosing') : (app.decisions.length ? 'Lanjut memilih' : 'Mulai memilih')}</button
 		>
 	</div>
 </section>
@@ -101,4 +106,10 @@
 		font-weight: 700;
 		margin: 0;
 	}
+
+	.est .big {display:grid;justify-items:center;font-size:1.8rem;min-width:4rem}
+	.big .chip {flex:1; padding:.4rem; min-width:4.4rem}
+	.verdict {font-size:.9rem}
+	@media(max-width:430px){.row {gap:.5rem}.btn {padding-inline:.65rem}.est {padding:.8rem;gap:.65rem}}
+
 </style>

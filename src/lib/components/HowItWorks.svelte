@@ -28,7 +28,7 @@
 				},
 				{
 					h: '3. Pertanyaan paling berguna dulu',
-					p: 'Untuk setiap pasangan, mesin menghitung informasi yang diharapkan ½·ln(1 + s²·h(m)), lalu memberi bobot lebih pada pasangan di sekitar batas “fokus teratas”. Item yang belum pernah muncul didahulukan, dan kartu yang sama tidak muncul dua kali berturut-turut.'
+					p: 'Untuk setiap pasangan, mesin menghitung informasi yang diharapkan ½·ln(1 + s²·h(m)), lalu memberi bobot lebih pada pasangan di sekitar batas “fokus teratas”. Item yang belum pernah muncul didahulukan, dan kartu yang baru tampil lebih jarang dipilih kembali.'
 				},
 				{
 					h: '4. Checkpoint tiap 5 jawaban',
@@ -36,7 +36,7 @@
 				},
 				{
 					h: '5. Keyakinan dan kapan berhenti',
-					p: '400 sampel dari posterior menghasilkan peluang setiap item masuk fokus teratas, rentang peringkat 80%, dan angka “Yakin”. Sesi berhenti saat keyakinan ≥ 90% atau waktu yang kamu pilih habis.'
+					p: '400 sampel dari posterior menghasilkan peluang setiap item masuk fokus teratas, rentang peringkat 80%, dan peluang kelompok teratas tetap sama meski urutannya berubah. Mesin bisa berhenti lebih awal jika semua tugas sudah muncul, ada minimal n − 1 jawaban untuk n tugas, dan peluang itu mencapai 90%.'
 				},
 				{
 					h: '6. Fokus, jeda, dan ganti proyek',
@@ -68,7 +68,7 @@
 				},
 				{
 					h: '3. The most useful question first',
-					p: 'For every pair the engine computes the expected information ½·ln(1 + s²·h(m)) and gives more weight to pairs near the “top focus” boundary. Items never shown come first, and the same card never appears twice in a row.'
+					p: 'For every pair the engine computes the expected information ½·ln(1 + s²·h(m)) and gives more weight to pairs near the “top focus” boundary. Items never shown come first, and recent items are less likely to repeat.'
 				},
 				{
 					h: '4. A checkpoint every 5 answers',
@@ -76,7 +76,7 @@
 				},
 				{
 					h: '5. Certainty and when to stop',
-					p: '400 posterior samples give each item’s chance of being in the top focus, an 80% rank range, and a “Certain” score. The session stops when certainty reaches 90% or your chosen time runs out.'
+					p: '400 posterior samples give each item’s chance of being in the top focus, an 80% rank range, and the probability that the same tasks make the top group in any order. Early stopping requires coverage of all n tasks, at least n − 1 answers and 90% group probability.'
 				},
 				{
 					h: '6. Focus, breaks and switching projects',
@@ -122,12 +122,12 @@
 	<h1>{c.h1}</h1>
 	<p class="summary">{c.summary}</p>
 	{#each c.sections as s (s.h)}
-		<section>
+		<section class="card">
 			<h2>{s.h}</h2>
 			<p>{s.p}</p>
 		</section>
 	{/each}
-	<p><a class="btn primary" href="/app">{c.start}</a></p>
+	<p><a class="btn primary" href="/app?start=list">{c.start}</a></p>
 </main>
 
 <style>
@@ -151,4 +151,5 @@
 	section {
 		margin-top: 1.5rem;
 	}
+.article section p {margin:0}.article .btn {color:white}
 </style>
