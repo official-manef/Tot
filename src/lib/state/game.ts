@@ -45,7 +45,7 @@ export function onToast(fn: ((msg: string) => void) | null) {
 	toast = fn;
 }
 
-export function gain(amount: number) {
+function addXP(amount: number) {
 	const before = level(app.xp).level;
 	app.xp += amount;
 	if (typeof window !== 'undefined') {
@@ -53,15 +53,31 @@ export function gain(amount: number) {
 			detail: { amount, promoted: level(app.xp).level > before }
 		}));
 	}
+}
+
+function unlock(key: string) {
+	if (app.badges.includes(key)) return false;
+	app.badges.push(key);
+	const b = BADGES.find((x) => x.key === key);
+	if (b) toast?.(`${b.icon} ${t('Lencana baru')}: ${t(b.title)}`);
+	return true;
+}
+
+// The answer already changed the session. Persist it together with any
+// rewards, including when a replay after undo earns no further XP.
+export function saveAnswer(amount: number, badges: string[]) {
+	if (amount > 0) addXP(amount);
+	for (const key of badges) unlock(key);
+	save();
+}
+
+export function gain(amount: number) {
+	addXP(amount);
 	save();
 }
 
 export function award(key: string) {
-	if (app.badges.includes(key)) return;
-	app.badges.push(key);
-	const b = BADGES.find((x) => x.key === key);
-	if (b) toast?.(`${b.icon} ${t('Lencana baru')}: ${t(b.title)}`);
-	save();
+	if (unlock(key)) save();
 }
 
 export function addWater() {

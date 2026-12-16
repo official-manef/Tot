@@ -10,7 +10,7 @@
 	import { pickQuote, type Tone } from '#lib/content/quotes.ts';
 	import { ai, app, itemById, save, uid, type Stage } from '#lib/state/app.svelte.ts';
 	import { analyze, rt, toneFor } from '#lib/state/runtime.svelte.ts';
-	import { XP, award, gain } from '#lib/state/game.ts';
+	import { XP, award, gain, saveAnswer } from '#lib/state/game.ts';
 	import { aiReady, splitItem } from '#lib/ai/byok.ts';
 	let { go }: { go: (s: Stage) => void } = $props();
 
@@ -90,18 +90,20 @@
 		const kind = card.kind === 'duel' ? 'duel' : 'probe';
 		const c = card;
 		const previous = app.rewardedAnswers ?? app.decisions.length;
+		const badges: string[] = [];
+		let points = 0;
 		app.decisions.push({ a: c.a, b: c.b, outcome, rtMs, kind });
 		if (kind === 'probe') {
 			app.checkpointsDone += 1;
-			if (c.kind === 'cycle') award('pelurus');
+			if (c.kind === 'cycle') badges.push('pelurus');
 		}
 		if (app.decisions.length > previous) {
 			app.rewardedAnswers = app.decisions.length;
-			gain(kind === 'probe' ? XP.checkpoint : XP.duel);
+			points = kind === 'probe' ? XP.checkpoint : XP.duel;
 		}
 		clarify = null;
-		if (app.decisions.length === 1) award('pertama');
-		save();
+		if (app.decisions.length === 1) badges.push('pertama');
+		saveAnswer(points, badges);
 	}
 
 
@@ -120,17 +122,13 @@
 		app.values.push(keepStated ? { winner: w, loser: l, confirmed: true } : { winner: l, loser: w, confirmed: true });
 		app.askedValues.push(`${w}>${l}`, `${l}>${w}`);
 		app.checkpointsDone += 1;
-		gain(XP.checkpoint);
-		award('nilai');
-		save();
+		saveAnswer(XP.checkpoint, ['nilai']);
 	}
 
 	function confirmTop(ok: boolean) {
 		app.checkpointsDone += 1;
 		if (!ok) app.extra += 5;
-		gain(XP.checkpoint);
-		if (a && a.consistency >= 0.9 && app.decisions.length >= 10) award('jujur');
-		save();
+		saveAnswer(XP.checkpoint, a && a.consistency >= 0.9 && app.decisions.length >= 10 ? ['jujur'] : []);
 	}
 
 	function finish() {
