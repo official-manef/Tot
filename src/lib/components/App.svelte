@@ -127,6 +127,12 @@
 		rewardTimeout = setTimeout(() => reward = '', 1450);
 	}
 
+	import { platform } from '#lib/pwa/platform.ts';
+	const device = platform(navigator.userAgent, navigator.maxTouchPoints);
+	const display = matchMedia('(display-mode: standalone)');
+	const launched = () => display.matches || (navigator as Navigator & {standalone?:boolean}).standalone === true;
+	let installedMode = $state(launched());
+	let installBusy = $state(false);
 	type InstallEvent = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: string }> };
 	let installEvent = $state<InstallEvent | null>(null);
 
@@ -150,7 +156,9 @@
 			installEvent = e as InstallEvent;
 		};
 		window.addEventListener('beforeinstallprompt', onPrompt);
-		const installed = () => (installEvent = null);
+		const installed = () => { installEvent = null; installedMode = true; };
+		const modeChanged = () => { installedMode = launched(); };
+		display.addEventListener('change',modeChanged);
 		window.addEventListener('appinstalled', installed);
 		onToast((msg) => {
 			const id = ++n;
@@ -160,6 +168,7 @@
 		return () => {
 			window.removeEventListener('beforeinstallprompt', onPrompt);
 			window.removeEventListener('appinstalled', installed);
+			display.removeEventListener('change',modeChanged);
 			window.removeEventListener('tot:xp', showReward);
 			clearTimeout(rewardTimeout);
 			onToast(null);
@@ -189,10 +198,18 @@
 	}
 
 	async function install() {
-		if (!installEvent) return;
-		await installEvent.prompt();
-		await installEvent.userChoice;
+		const event = installEvent;
+		if (!event || installBusy || installedMode) return;
+		installBusy = true;
 		installEvent = null;
+		try {
+			await event.prompt();
+			await event.userChoice;
+		} catch {
+			// The prompt is single-use. Leave browser instructions available.
+		} finally {
+			installBusy = false;
+		}
 	}
 
 	function completed(stage:Stage){
@@ -234,7 +251,7 @@
 	<button class="water" onclick={water1} title={t('Tambah satu gelas air')}>
 		<svg aria-hidden="true" width="13" height="16" viewBox="0 0 13 16" shape-rendering="crispEdges"><path fill="#184d91" d="M5 0h3v3h2v3h2v2h1v5h-2v2H9v1H4v-1H2v-2H0V8h1V6h2V3h2z"/><path fill="#5bd4ff" d="M6 3h1v2h2v3h2v5H9v1H4v-1H2V8h2V5h2z"/><path fill="white" d="M3 9h2v3H3z"/></svg>{#if phone.current}{id?'Tambah air':'Log water'}{/if} <span>{water}/8</span><span class="sr-only"> {t('gelas air hari ini, tekan untuk menambah')}</span>
 	</button>
-	{#if installEvent}
+	{#if installEvent && !installedMode}
 		<button class="btn small" onclick={install}>{t('Pasang')}</button>
 	{/if}
 	<button
@@ -331,8 +348,10 @@
 				<div class="controlGrid">{@render controls()}
 					<button class="btn" onclick={()=>go('mulai')}>{t('Ke awal')}</button>
 				</div>
-				{#if !installEvent && !matchMedia('(display-mode: standalone)').matches}
-					<p class="hint">{id?'Di Safari iPhone, buka Bagikan lalu pilih Tambahkan ke Layar Utama.':'On iPhone, use Share in Safari, then Add to Home Screen.'}</p>
+				{#if !installedMode && !installBusy && !installEvent && device !== 'other'}
+					<p class="hint">{device === 'ios'
+						? (id?'Safari → Bagikan → Tambahkan ke Layar Utama. Aktifkan Buka sebagai App Web jika tersedia, lalu ketuk Tambah.':'Safari → Share → Add to Home Screen. Enable Open as Web App if available, then tap Add.')
+						: (id?'Chrome → ⋮ → Tambahkan ke layar utama → Instal, jika tersedia.':'Chrome → ⋮ → Add to Home screen → Install, if available.')}</p>
 				{/if}
 			{:else}
 				{@const today=app.days[new Date().toLocaleDateString('sv-SE')]}

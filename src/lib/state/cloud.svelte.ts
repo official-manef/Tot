@@ -3,7 +3,7 @@
 
 import type { ConvexClient } from 'convex/browser';
 import { api } from '../../convex/_generated/api';
-import { app, fresh, type Saved } from './app.svelte.ts';
+import { app, fresh, persistSnapshot, type Saved } from './app.svelte.ts';
 
 export interface AiStatus {
 	defaultReady: boolean;
@@ -42,20 +42,24 @@ export async function refreshStatus() {
 }
 
 /** First sync after sign-in: the newer of local and cloud wins. */
+let revision = 0;
 export async function pullOrPush() {
+	const started = revision;
 	if (!cloud.client || !cloud.signedIn) return;
 	cloud.sync = 'syncing';
 	try {
 		const remote = await cloud.client.query(api.sync.get, {});
+		if (started !== revision) return;
 		if (remote && remote.updatedAt > (app.updatedAt ?? 0)) {
 			const parsed = JSON.parse(remote.data) as Saved;
 			Object.assign(app, { ...fresh(), ...parsed, updatedAt: remote.updatedAt });
-			localStorage.setItem('pilih-prioritas:v2', JSON.stringify($state.snapshot(app)));
+			persistSnapshot();
 		} else {
-			await push();
+			return await push();
 		}
 		cloud.sync = 'ok';
 	} catch (e) {
+		if (started !== revision) return;
 		cloud.sync = 'error';
 		cloud.syncError = message(e);
 	}
@@ -64,11 +68,14 @@ export async function pullOrPush() {
 let timer: ReturnType<typeof setTimeout> | null = null;
 export function schedulePush() {
 	if (!cloud.client || !cloud.signedIn) return;
+	revision++;
+	cloud.sync = 'syncing';
 	if (timer) clearTimeout(timer);
 	timer = setTimeout(() => void push(), 2000);
 }
 
 async function push() {
+	const started = revision;
 	if (!cloud.client || !cloud.signedIn) return;
 	try {
 		const snap = $state.snapshot(app);
@@ -76,11 +83,14 @@ async function push() {
 			data: JSON.stringify(snap),
 			updatedAt: snap.updatedAt ?? Date.now()
 		});
+		if (started !== revision) return;
 		if (!res.accepted && res.data) {
 			Object.assign(app, { ...fresh(), ...(JSON.parse(res.data) as Saved), updatedAt: res.updatedAt });
+			persistSnapshot();
 		}
 		cloud.sync = 'ok';
 	} catch (e) {
+		if (started !== revision) return;
 		cloud.sync = 'error';
 		cloud.syncError = message(e);
 	}

@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { looksLikeTasks } from '#lib/content/tasks.ts';
 	import Sheet from './Sheet.svelte';
+	import DeviceStatus from './DeviceStatus.svelte';
 	import PwaSettings from './PwaSettings.svelte';
-	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
 	import { PROVIDERS, aiReady, coach } from '#lib/ai/byok.ts';
 	import { ai, app, fresh, resetAll, save } from '#lib/state/app.svelte.ts';
 	import { cloud, refreshStatus, removeKey, saveKey, signOut } from '#lib/state/cloud.svelte.ts';
@@ -60,6 +61,17 @@
 		msg = t('Salin teks di bawah untuk cadangan.');
 	}
 
+	function downloadBackup() {
+		const url = URL.createObjectURL(new Blob([JSON.stringify($state.snapshot(app),null,2)],{type:'application/json'}));
+		const link = document.createElement('a');
+		link.href = url;
+		link.download = 'TOT-' + new Date().toISOString().slice(0,10) + '.json';
+		document.body.append(link);
+		link.click();
+		link.remove();
+		setTimeout(() => URL.revokeObjectURL(url),60000);
+	}
+
 	function importAll() {
 		if(looksLikeTasks(backup) && !/"decisions"\s*:/.test(backup)){openImport(backup);return}
 		try {
@@ -76,6 +88,7 @@
 
 <Sheet title={t('Pengaturan')} {close}>
 	<div class="stack">
+		<DeviceStatus />
 		<PwaSettings dirty={Boolean(busy || key || model || backup)} />
 		<section class="stack">
 			<h3>{t('Akun')}</h3>
@@ -175,6 +188,7 @@
 				<button class="btn small" onclick={exportAll}>{t('Ekspor cadangan')}</button>
 				<button class="btn small" onclick={importAll} disabled={!backup.trim()}>{t('Pulihkan dari teks')}</button>
 			</div>
+			<button class="btn small" onclick={downloadBackup}>{i18n.locale === 'id'?'Unduh cadangan JSON':'Download JSON backup'}</button>
 			<textarea bind:value={backup} aria-label={t('Cadangan JSON')} placeholder={t('Tempel cadangan di sini untuk memulihkan')}
 			></textarea>
 			{#if msg}<p class="small" role="status">{msg}</p>{/if}

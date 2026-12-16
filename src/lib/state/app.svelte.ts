@@ -104,15 +104,20 @@ export function onSaved(fn: () => void) {
 	afterSave = fn;
 }
 
-export function save() {
+export function persistSnapshot() {
 	if (typeof window === 'undefined') return;
 	try {
-		app.updatedAt = Date.now();
 		localStorage.setItem(KEY, JSON.stringify($state.snapshot(app)));
 		storage.failed = false;
 	} catch {
 		storage.failed = true;
 	}
+}
+
+export function save() {
+	if (typeof window === 'undefined') return;
+	app.updatedAt = Date.now();
+	persistSnapshot();
 	afterSave?.();
 }
 
