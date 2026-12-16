@@ -547,4 +547,25 @@
 		.plan-actions .spacer {display:none}
 		.runner .row button {width:100%}
 	}
+
+	@media(max-width:960px){
+		.runner {gap:.65rem;grid-template-columns:minmax(0,1fr)}
+		.runner :is(h2,p,blockquote) {margin:0;overflow-wrap:anywhere}
+		.runner h2.now {font:800 1.2rem/1.25 var(--font)}
+		.ringwrap:not(.small) {width:clamp(135px,24dvh,218px)}
+		.ringwrap :global(svg) {max-width:100%;height:auto}
+		.ringwrap .clock {font-size:clamp(1.65rem,4.8dvh,2.5rem)}
+		.runner .row {width:100%;gap:.6rem}
+		.runner .row button {min-height:46px;padding:.5rem}
+		.runner .q {font-size:1rem}
+		.runner .q footer {display:none}
+		.runner .q:has(button) footer {display:block}
+	}
+	@media(max-height:720px) and (max-width:960px){
+		.runner {gap:.5rem;padding:.65rem}
+		.runner .row {display:grid;grid-template-columns:1.2fr 1fr}
+		.runner .row button {font-size:.94rem}
+		.runner .row + p.muted.small {display:none}
+	}
+ 
 </style>

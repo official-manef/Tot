@@ -28,7 +28,7 @@
 	cloud.signedIn = Boolean(session);
 	cloud.email = session?.email ?? null;
 
-	if (convexUrl) {
+	if (convexUrl && (!browser || session || navigator.onLine)) {
 		setupConvex(convexUrl);
 		setupAuth(() => ({
 			isLoading: false,

@@ -69,7 +69,7 @@
 
 <header class="bar">
 	<a class="brand" href={HOME_PATH[locale]}><img class="gem" src="/favicon.svg" alt="" width="22" height="22" /> {BRAND[locale]}</a>
-	<nav>
+	<nav class="desktop-nav">
 		<a href={HOW_PATH[locale]}>{c.learnMore}</a>
 		<a href={HOME_PATH[other]} hreflang={other} lang={other} onclick={() => remember(other)}>{c.switchLang}</a>
 	</nav>
@@ -87,6 +87,10 @@
 	</section>
 
 	<More title={locale==='id'?'Cara kerja dan pertanyaan umum':'How it works and FAQs'}>
+	<nav class="mobile-nav">
+		<a href={HOW_PATH[locale]}>{c.learnMore}</a>
+		<a href={HOME_PATH[other]} hreflang={other} lang={other} onclick={()=>remember(other)}>{c.switchLang}</a>
+	</nav>
 	<section aria-labelledby="how">
 		<h2 id="how">{c.howTitle}</h2>
 		<ol class="steps">
@@ -266,7 +270,7 @@
 	}
 
 
-	@media(max-width:820px){
+	@media(max-width:960px){
 		.landing {gap:1rem;padding-bottom:1rem;max-width:32rem}
 		.bar {max-width:32rem}
 		.hero {margin-top:0;gap:1rem;grid-template-columns:1fr;text-align:center}
@@ -276,4 +280,25 @@
 		nav a {min-height:44px}
 	}
 
+
+	.mobile-nav {display:none}
+	@media(max-width:960px){
+		.desktop-nav {display:none}
+		.mobile-nav {display:flex;flex-wrap:wrap;justify-content:space-between;font-size:1rem}
+		.bar {height:52px;justify-content:center}
+		.landing {min-height:calc(100dvh - 98px - env(safe-area-inset-top) - env(safe-area-inset-bottom));grid-template-rows:1fr auto;align-items:center}
+		.hero {margin-block:auto}
+		.landing .scene {width:min(100%,50dvh)}
+		.intro .lead {margin:.45rem 0}
+		.intro p {margin:.6rem 0}
+		.foot {margin:0}
+	}
+	@media(max-height:675px) and (max-width:960px) {
+		.landing {gap:.7rem;padding-bottom:.5rem}
+		.landing .scene {width:min(90%,38dvh)}
+		.hero {gap:.65rem}
+		.intro p {margin:.3rem 0}
+		.intro .big {margin-top:.25rem}
+	}
+ 
 </style>
