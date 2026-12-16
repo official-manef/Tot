@@ -52,11 +52,11 @@
 	}
 	onMount(()=>{
 		// The cached guest shell may have been built in a different language.
-		if (!navigator.onLine) {
-			const saved = document.cookie.match(/(?:^|; *)pp_lang=(id|en)(?:;|$)/)?.[1];
-			i18n.locale = saved==='id'||saved==='en' ? saved : navigator.language.startsWith('id')?'id':'en';
-			document.documentElement.lang=i18n.locale;
-		}
+		// A failed request can hit the offline shell while navigator.onLine is true.
+		const saved = document.cookie.match(/(?:^|; *)pp_lang=(id|en)(?:;|$)/)?.[1];
+		if (saved === 'id' || saved === 'en') i18n.locale = saved;
+		else if (!navigator.onLine) i18n.locale = navigator.language.startsWith('id') ? 'id' : 'en';
+		document.documentElement.lang = i18n.locale;
 		const viewport=window.visualViewport;
 		const root=document.documentElement;
 		let frame=0;
