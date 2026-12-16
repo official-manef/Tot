@@ -259,7 +259,7 @@
 						<form id="task-edit" class="stack task-edit" onsubmit={updateItem}>
 							<label class="field">{en?'Task name':'Nama tugas'}
 								<textarea rows="2" maxlength="120" required bind:value={title}
-									oninput={()=>{title=title.replace(/[\r\n]+/g,' ');duplicate=false}}
+									oninput={(event)=>{event.currentTarget.value=event.currentTarget.value.replace(/[\r\n]+/g,' ');duplicate=false}}
 									onkeydown={(e)=>{if(e.key==='Enter' && !e.isComposing){e.preventDefault();e.currentTarget.form?.requestSubmit()}}}></textarea>
 							</label>
 							{#if duplicate}<p role="alert">{en?'Already listed':'Nama tugas sudah ada'}</p>{/if}
@@ -428,7 +428,7 @@
 	.task-edit {gap:.85rem}
 	.task-edit textarea {field-sizing:content;min-height:calc(4lh + 1.1rem + 4px);max-height:16rem;line-height:1.4;overscroll-behavior:none}
 	.task-edit textarea[required] {min-height:calc(2lh + 1.1rem + 4px)}
-	.tasks .list:has(dialog[open]) {overflow:hidden}
+	.tasks .list:has(:global(dialog[open])) {overflow:hidden}
 	.hint {padding:0 .25rem .35rem;color:var(--primary-2)}
 	.task-edit summary {display:flex;min-height:44px;align-items:center;justify-content:space-between}
 	.task-edit summary::after {content:'+'}
