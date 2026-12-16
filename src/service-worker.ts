@@ -13,7 +13,7 @@ const CACHE = `pp-${version}`;
 const SHELL = '/app';
 // Layout data for the client-rendered app (locale, sign-in state). Cached by path, ignoring the query.
 const DATA = '/app/__data.json';
-const ASSETS = [...immutable.map((a) => a.path), ...assets.map((a) => a.path as string)]
+const ASSETS = ['/_app/env.js', ...immutable.map((a) => a.path), ...assets.map((a) => a.path as string)]
 	.map((p) => (p.startsWith('/') ? p : `/${p}`))
 	.filter((p) => !p.startsWith('/screenshots/'));
 
@@ -22,11 +22,13 @@ sw.addEventListener('install', (event) => {
 		(async () => {
 			const cache = await caches.open(CACHE);
 			await cache.addAll(ASSETS);
-			// The app shell is client-rendered, so one cached copy works offline.
-			const shell = await fetch(SHELL, { credentials: 'same-origin' });
-			if (shell.ok) await cache.put(SHELL, shell);
-			const data = await fetch(DATA + '?x-sveltekit-invalidated=11', { credentials: 'same-origin' }).catch(() => null);
-			if (data?.ok) await cache.put(DATA, data);
+			// Never persist a signed-in response. Store complete guest data, not partial invalidations.
+			for (const path of [SHELL, DATA]) {
+				const url = path === DATA ? DATA + '?x-sveltekit-invalidated=11' : SHELL;
+				const response = await fetch(url, { credentials:'omit', cache:'reload' });
+				if (!response.ok || response.redirected) throw new Error('Offline shell unavailable');
+				await cache.put(path, response);
+			}
 			await sw.skipWaiting();
 		})()
 	);
@@ -35,7 +37,7 @@ sw.addEventListener('install', (event) => {
 sw.addEventListener('activate', (event) => {
 	event.waitUntil(
 		(async () => {
-			for (const key of await caches.keys()) if (key !== CACHE) await caches.delete(key);
+			for (const key of await caches.keys()) if (key.startsWith('pp-') && key !== CACHE) await caches.delete(key);
 			await sw.clients.claim();
 		})()
 	);
@@ -57,13 +59,15 @@ sw.addEventListener('fetch', (event) => {
 			}
 			try {
 				const res = await fetch(req);
-				// Refresh the shell and its data whenever they load online.
-				if (res.ok && (url.pathname === SHELL || url.pathname === DATA)) await cache.put(url.pathname, res.clone());
 				return res;
 			} catch {
 				if (req.mode === 'navigate' && url.pathname.startsWith('/app')) {
-					const shell = await cache.match(SHELL);
+					const shell = await cache.match(SHELL, {ignoreVary:true});
 					if (shell) return shell;
+				}
+				if (url.pathname === DATA) {
+					const data = await cache.match(DATA, {ignoreVary:true});
+					if (data) return data;
 				}
 				const hit = (await cache.match(req)) ?? (await cache.match(url.pathname));
 				if (hit) return hit;

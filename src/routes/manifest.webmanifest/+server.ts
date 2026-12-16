@@ -15,8 +15,8 @@ export function GET({ locals }) {
 		display: 'standalone',
 		display_override: ['window-controls-overlay', 'standalone'],
 		orientation: 'any',
-		background_color: '#ffe9c2',
-		theme_color: '#7b5cff',
+		background_color: '#fff6df',
+		theme_color: '#fffdf9',
 		categories: ['productivity', 'lifestyle', 'utilities'],
 		icons: [
 			{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },

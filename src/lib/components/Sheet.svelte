@@ -1,0 +1,59 @@
+<script lang="ts">
+	import { onMount, type Snippet } from 'svelte';
+	import { i18n } from '#lib/i18n/i18n.svelte.ts';
+	let { title, close, children }: { title:string; close:()=>void; children:Snippet } = $props();
+	let panel: HTMLDialogElement;
+	let start = 0;
+	let drag = $state(0);
+	let moved = false;
+	onMount(() => {
+		const origin = document.activeElement;
+		panel.showModal();
+		return () => {
+			panel?.close();
+			if (origin instanceof HTMLElement && origin.isConnected) origin.focus({ preventScroll:true });
+		};
+	});
+	function down(e:PointerEvent) {
+		start = e.clientY;
+		moved = false;
+		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+	}
+	function move(e:PointerEvent) {
+		if (!(e.currentTarget as HTMLElement).hasPointerCapture(e.pointerId)) return;
+		drag = Math.max(0, e.clientY-start);
+		if (drag > 5) moved = true;
+	}
+</script>
+
+<dialog bind:this={panel} class="sheet" aria-label={title} oncancel={(e)=>{e.preventDefault();close()}}
+	onpointerdown={(e)=>{if(e.target === panel && e.clientY < panel.getBoundingClientRect().top) close()}}
+	style:transform={drag ? 'translateY('+drag+'px)' : undefined}>
+	<header>
+		<button class="grip" aria-label={i18n.locale==='id'?'Tutup panel':'Close panel'}
+			onpointerdown={down} onpointermove={move}
+			onpointercancel={()=>drag=0}
+			onpointerup={()=>{if(drag>52) close();drag=0}}
+			onclick={(e)=>{if(!moved || !e.detail) close()}}><span></span></button>
+		<h2>{title}</h2>
+		<button class="close" aria-label={i18n.locale==='id'?'Tutup':'Close'} onclick={close}>✕</button>
+	</header>
+	<div class="content">{@render children()}</div>
+</dialog>
+<style>
+	.sheet {position:fixed;inset:var(--tot-y,0px) 0 auto;margin:auto auto 0;top:auto;bottom:var(--tot-bottom,0px);
+		width:min(100%,36rem);max-width:100%;max-height:calc(var(--tot-h,100dvh) - env(safe-area-inset-top) - 12px);
+		padding:0;color:var(--fg);background:var(--card);border:0;border-radius:24px 24px 0 0;box-shadow:0 -4px 36px #23134324;overflow:hidden}
+	.sheet[open]{display:flex;flex-direction:column}
+	.sheet::backdrop {background:#24193970}
+	header {position:relative;flex:none;display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:12px 12px 6px 20px;border-bottom:1px solid #ddd6e9}
+	h2 {font:800 1.22rem/1.25 var(--font);margin:0;min-width:0;pointer-events:none}
+	button {background:none;border:0;min-height:44px;min-width:44px}
+	.grip {position:absolute;left:25%;top:0;width:50%;touch-action:none;cursor:grab;user-select:none;-webkit-touch-callout:none}
+	.grip span {position:absolute;top:7px;left:50%;transform:translateX(-50%);width:38px;height:5px;background:#ac9ebf;border-radius:8px}
+	.close {border-radius:50%;font-size:1.15rem}
+	.content {overflow-y:auto;min-height:0;overscroll-behavior:contain;scroll-padding:16px;padding:1rem max(1rem,env(safe-area-inset-right)) calc(1.25rem + env(safe-area-inset-bottom)) max(1rem,env(safe-area-inset-left))}
+	@media(min-width:821px){.sheet{inset:0;margin:auto;border-radius:22px;max-height:85dvh}.grip{display:none}}
+	@media(prefers-reduced-motion:no-preference){.sheet[open]{animation:slide .18s ease-out}}
+	@keyframes slide {from{transform:translateY(22px);opacity:.4}}
+</style>

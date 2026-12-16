@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Spark from './Spark.svelte';
-	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
 	import { fly } from 'svelte/transition';
 	import { QUESTIONS, type Choice } from '#lib/content/onboarding.ts';
 	import { app, save, type Stage } from '#lib/state/app.svelte.ts';
@@ -47,8 +47,8 @@
 		<div class="progress"><span style="width:{(i / QUESTIONS.length) * 100}%"></span></div>
 		{#key q.id}
 			<div in:fly={{ x: 40, duration: 220 }}>
-				<h2>{t(q.prompt)}</h2>
-				<p class="muted small">{t(q.why)}</p>
+				<h2>{q.id==='tone'?(i18n.locale==='id'?'Kalau kamu menunda tugas, bagaimana kami sebaiknya mengingatkanmu?':'How should we encourage you when you put a task off?'):t(q.prompt)}</h2>
+				<p class="muted small">{q.id==='tone'?(i18n.locale==='id'?'Pilihan ini mengatur gaya bahasa saat sesi fokus.':'This sets the tone of your focus messages.'):t(q.why)}</p>
 				<div class="pair">
 					<button class="opt" onclick={() => pick(q.a, q.b)}>
 						<span class="ic">{q.a.icon}</span>{t(q.a.label)}<kbd>←</kbd>

@@ -1,4 +1,66 @@
 <script lang="ts">
+	import Sheet from './Sheet.svelte';
+	import { MediaQuery } from 'svelte/reactivity';
+	const phone = new MediaQuery('(max-width: 820px)');
+	let drawer = $state<'steps'|'tools'|'progress'|null>(null);
+	let pane:HTMLElement;
+	let offline = $state(false);
+	const id = $derived(i18n.locale === 'id');
+	const labels = $derived(id ? ['Gaya kerja','Daftar tugas','Atur waktu','Bandingkan','Prioritas','Fokus'] : ['Work style','Tasks','Planning time','Compare','Priorities','Focus']);
+	let gesture:{x:number;y:number;at:number}|null=null;
+	let suppressUntil=0;
+	function beginDrag(e:PointerEvent){
+		if(!e.isPrimary) return;
+		gesture={x:e.clientX,y:e.clientY,at:performance.now()};
+		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+	}
+	function endDrag(e:PointerEvent){
+		if(!gesture) return;
+		const x=e.clientX-gesture.x,y=e.clientY-gesture.y,elapsed=performance.now()-gesture.at;
+		gesture=null;
+		if(Math.max(Math.abs(x),Math.abs(y))<22) return;
+		suppressUntil=performance.now()+400;
+		if(elapsed<120) return;
+		drawer=Math.abs(x)>Math.abs(y)?(x<0?'tools':'progress'):(y<0?'steps':'progress');
+	}
+	onMount(()=>{
+		const viewport=window.visualViewport;
+		const root=document.documentElement;
+		let frame=0;
+		function update(){
+			offline=!navigator.onLine;
+			cancelAnimationFrame(frame);
+			frame=requestAnimationFrame(()=>{
+				if(viewport && viewport.scale!==1) return;
+				const h=viewport?.height ?? innerHeight;
+				const y=viewport?.offsetTop ?? 0;
+				root.style.setProperty('--tot-h',h+'px');
+				root.style.setProperty('--tot-y',y+'px');
+				root.style.setProperty('--tot-bottom',Math.max(0,innerHeight-h-y)+'px');
+				const current=document.activeElement;
+				if(current instanceof HTMLElement && current.matches('textarea,input,select')){
+					const bounds=current.getBoundingClientRect();
+					if(bounds.bottom>y+h-12 || bounds.top<y+52) current.scrollIntoView({block:'center',behavior:'instant'});
+				}
+			});
+		}
+		update();
+		viewport?.addEventListener('resize',update);
+		viewport?.addEventListener('scroll',update);
+		window.addEventListener('resize',update);
+		window.addEventListener('online',update);
+		window.addEventListener('offline',update);
+		return ()=>{
+			cancelAnimationFrame(frame);
+			viewport?.removeEventListener('resize',update);
+			viewport?.removeEventListener('scroll',update);
+			window.removeEventListener('resize',update);
+			window.removeEventListener('online',update);
+			window.removeEventListener('offline',update);
+			for(const key of ['--tot-h','--tot-y','--tot-bottom'])root.style.removeProperty(key);
+		};
+	});
+
 	import { i18n, setLocale, t } from '#lib/i18n/i18n.svelte.ts';
 	import { onMount } from 'svelte';
 	import { fade, fly } from 'svelte/transition';
@@ -38,7 +100,7 @@
 		window.addEventListener('tot:xp', showReward);
 		// Home-screen shortcuts open /app?stage=…
 		const query = new URL(location.href).searchParams;
-		if (query.get('start') === 'list' && app.stage === 'mulai' && !app.items.length) app.stage = 'daftar';
+		if (app.stage === 'mulai' && !app.items.length && (query.get('start') === 'list' || query.get('source') === 'pwa')) app.stage = 'daftar';
 		const wanted = query.get('stage');
 		if (wanted === 'duel' && app.items.filter((x) => x.active).length >= 2) go('duel');
 		else if (wanted === 'fokus' && app.decisions.length) go('fokus');
@@ -51,7 +113,7 @@
 		window.addEventListener('appinstalled', installed);
 		onToast((msg) => {
 			const id = ++n;
-			toasts.push({ id, msg });
+			toasts = [{ id, msg }];
 			setTimeout(() => (toasts = toasts.filter((t) => t.id !== id)), 1550);
 		});
 		return () => {
@@ -78,6 +140,8 @@
 
 	function go(stage: Stage) {
 		if (app.stage === 'hasil' || app.stage === 'daftar') toasts = [];
+		drawer=null;
+		pane?.scrollTo(0,0);
 		app.stage = stage;
 		save();
 		if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'instant' });
@@ -90,26 +154,45 @@
 		installEvent = null;
 	}
 
+	function completed(stage:Stage){
+		switch(stage){
+			case 'kenal': return app.onboardingIndex >= 9;
+			case 'daftar': return activeCount>=2;
+			case 'waktu': case 'duel': return app.decisions.length>0;
+			default: return false;
+		}
+	}
+
 	function water1() {
 		dayLog();
 		addWater();
 	}
 </script>
 
+<div class="shell">
 <header class="top">
-	<button class="brand" onclick={() => go('mulai')} aria-label={t('Ke awal')}>
-		<img class="gem" src="/favicon.svg" alt="" width="22" height="22" /> <span class="name">{t('Pilih Prioritas')}</span>
-	</button>
-	<div class="spacer"></div>
-	<button class="water" onclick={water1} title={t('Tambah satu gelas air')}>
-		<svg aria-hidden="true" width="13" height="16" viewBox="0 0 13 16" shape-rendering="crispEdges"><path fill="#184d91" d="M5 0h3v3h2v3h2v2h1v5h-2v2H9v1H4v-1H2v-2H0V8h1V6h2V3h2z"/><path fill="#5bd4ff" d="M6 3h1v2h2v3h2v5H9v1H4v-1H2V8h2V5h2z"/><path fill="white" d="M3 9h2v3H3z"/></svg> <span>{water}/8</span><span class="sr-only"> {t('gelas air hari ini, tekan untuk menambah')}</span>
-	</button>
+	{#if phone.current}
+		<div class="caption"><img src="/favicon.svg" alt="" width="22" height="22"/>{labels[stepIndex] ?? t('Pilih Prioritas')}</div>
+		{#if offline}<span class="small">Offline</span>{/if}
+	{:else}
+		<button class="brand" onclick={() => go('mulai')} aria-label={t('Ke awal')}>
+			<img class="gem" src="/favicon.svg" alt="" width="22" height="22" /> <span class="name">{t('Pilih Prioritas')}</span>
+		</button>
+		<div class="spacer"></div>
+		{@render controls()}
+	{/if}
 	<div class="xp" title="{app.xp} XP">
 		<span class="lv">Lv {lv.level}</span>
 		<span class="points">{app.xp} XP</span>
 		{#key rewardKey}{#if reward}<span class="reward" role="status">{reward}</span>{/if}{/key}
 		<span class="bar"><span style="width:{(lv.into / lv.need) * 100}%"></span></span>
 	</div>
+	
+</header>
+{#snippet controls()}
+	<button class="water" onclick={water1} title={t('Tambah satu gelas air')}>
+		<svg aria-hidden="true" width="13" height="16" viewBox="0 0 13 16" shape-rendering="crispEdges"><path fill="#184d91" d="M5 0h3v3h2v3h2v2h1v5h-2v2H9v1H4v-1H2v-2H0V8h1V6h2V3h2z"/><path fill="#5bd4ff" d="M6 3h1v2h2v3h2v5H9v1H4v-1H2V8h2V5h2z"/><path fill="white" d="M3 9h2v3H3z"/></svg>{#if phone.current}{id?'Tambah air':'Log water'}{/if} <span>{water}/8</span><span class="sr-only"> {t('gelas air hari ini, tekan untuk menambah')}</span>
+	</button>
 	{#if installEvent}
 		<button class="btn small" onclick={install}>{t('Pasang')}</button>
 	{/if}
@@ -117,7 +200,7 @@
 		class="lang"
 		onclick={() => setLocale(i18n.locale === 'id' ? 'en' : 'id')}
 		aria-label={t('Bahasa')}
-		title={t('Bahasa')}>{i18n.locale === 'id' ? 'EN' : 'ID'}</button
+		title={t('Bahasa')}>{phone.current ? (id ? 'English' : 'Bahasa Indonesia') : (id?'EN':'ID')}</button
 	>
 	{#if cloud.enabled && !cloud.signedIn}
 		<a class="btn small" href="/auth/login" data-sveltekit-reload>{t('Masuk')}</a>
@@ -128,29 +211,29 @@
 			></span
 		>
 	{/if}
-	<button class="btn ghost small settings" onclick={() => (settingsOpen = true)} aria-label={t('Pengaturan')}><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 2h6l1 3 3 1 2-1 2 5-3 2 1 3 2 1-3 5-3-1-2 1-1 2H9l-1-3-3-1-2 1-2-5 3-2v-3L1 9l3-5 3 1 2-1z"/><circle cx="12" cy="12" r="3.5"/></svg></button>
-</header>
+	<button class="btn ghost small settings" onclick={() => {drawer=null;settingsOpen=true}} aria-label={t('Pengaturan')}><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 2h6l1 3 3 1 2-1 2 5-3 2 1 3 2 1-3 5-3-1-2 1-1 2H9l-1-3-3-1-2 1-2-5 3-2v-3L1 9l3-5 3 1 2-1z"/><circle cx="12" cy="12" r="3.5"/></svg>{#if phone.current}{t('Pengaturan')}{/if}</button>
 
-{#if app.stage !== 'mulai'}
+{/snippet}
+{#snippet navigation()}
 	<nav class="steps" aria-label={t('Langkah')}>
 		{#each steps as s, i (s.stage)}
 			<button
 				class="step"
 				class:on={i === stepIndex}
-				class:done={i < stepIndex && (i > 0 || app.onboardingIndex > 0)}
+				class:done={completed(s.stage)}
 				aria-current={i === stepIndex ? 'step' : undefined}
 				onclick={() => go(s.stage)}
-				aria-label={t(s.label)}
+				aria-label={labels[i]}
 				disabled={(['duel','waktu'].includes(s.stage) && activeCount < 2) ||
 					(['hasil','fokus'].includes(s.stage) && !app.run && (!activeCount || !app.decisions.length))}
 			>
-				<span class="dot">{i < stepIndex && (i > 0 || app.onboardingIndex > 0) ? '✓' : i + 1}</span><span class="lbl">{t(s.label)}</span>
+				<span class="dot">{completed(s.stage) ? '✓' : i + 1}</span><span class="lbl">{labels[i]}</span>
 			</button>
 		{/each}
 	</nav>
-{/if}
-
-<main>
+{/snippet}
+{#if !phone.current && app.stage !== 'mulai'}{@render navigation()}{/if}
+<main bind:this={pane}>
 	{#if rt.error}
 		<div class="card" role="alert">
 			{t('Mesin hitung gagal dimuat ({e}). Muat ulang halaman. Datamu tetap tersimpan di perangkat ini.', { e: rt.error })}
@@ -177,6 +260,48 @@
 		{/key}
 	{/if}
 </main>
+{#if phone.current}
+	<nav class="rail" aria-label={id?'Menu bawah':'Bottom menu'}>
+		<button onclick={()=>drawer='progress'}>
+			<svg viewBox="0 0 24 24"><path d="M4 19v-6m8 6V5m8 14V9"/></svg>
+			{id?'Progres':'Progress'}
+		</button>
+		<button class="handle" aria-haspopup="dialog" onpointerdown={beginDrag} onpointerup={endDrag}
+			onpointercancel={()=>gesture=null} onclick={(e)=>{if(!e.detail || performance.now()>suppressUntil)drawer='steps'}}>
+			<span></span> Menu
+		</button>
+		<button onclick={()=>drawer='tools'}>
+			<svg viewBox="0 0 24 24"><path d="M3 7h5m5 0h8M3 17h10m5 0h3"/><circle cx="10" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg>
+			{id?'Lainnya':'More'}
+		</button>
+	</nav>
+	{#if drawer}
+		<Sheet title={drawer==='steps'?'Menu':drawer==='tools'?(id?'Lainnya':'More'):(id?'Progres hari ini':'Today')} close={()=>drawer=null}>
+			{#if drawer==='steps'}
+				{@render navigation()}
+				<p class="hint">{id?'Tahan Menu, lalu geser ke atas untuk memilih halaman, ke kiri untuk alat, atau ke kanan atau bawah untuk melihat progres. Tarik pegangan panel ke bawah untuk menutup.':'Hold Menu and drag up for pages, left for tools, or right or down for progress. Drag the sheet handle down to close.'}</p>
+			{:else if drawer==='tools'}
+				<div class="controlGrid">{@render controls()}
+					<button class="btn" onclick={()=>go('mulai')}>{t('Ke awal')}</button>
+				</div>
+				{#if !installEvent && !matchMedia('(display-mode: standalone)').matches}
+					<p class="hint">{id?'Di Safari iPhone, buka Bagikan lalu pilih Tambahkan ke Layar Utama.':'On iPhone, use Share in Safari, then Add to Home Screen.'}</p>
+				{/if}
+			{:else}
+				{@const today=app.days[new Date().toLocaleDateString('sv-SE')]}
+				<div class="stack">
+					<h3>Lv {lv.level} · {app.xp} XP</h3>
+					<progress value={lv.into} max={lv.need}></progress>
+					<span>{lv.need-lv.into} XP {id?'ke level berikutnya':'to next level'}</span>
+					<b>{today?.minutes ?? 0} {id?'menit fokus':'focus minutes'} · {water} {id?'gelas air':'glasses of water'}</b>
+					<button class="btn" onclick={water1}>{t('Tambah satu gelas air')}</button>
+					{#if app.run}<button class="btn primary" onclick={()=>go('fokus')}>{id?'Kembali ke sesi':'Resume session'}</button>{/if}
+				</div>
+			{/if}
+		</Sheet>
+	{/if}
+{/if}
+</div>
 
 {#if settingsOpen}
 	<Settings close={() => (settingsOpen = false)} />
@@ -352,7 +477,7 @@
 	.xp {position:relative;display:grid;grid-template-columns:auto auto;gap:0 .55rem}
 	.points {color:var(--primary-2)}
 	.bar {grid-column:1/-1;width:100%}
-	.reward {position:absolute;top:0;left:50%;transform:translateX(-50%);background:var(--hi);padding:.2rem .6rem;border:2px solid;border-radius:12px;box-shadow:var(--shadow-sm);pointer-events:none}
+	.reward {position:absolute;top:0;right:0;left:auto;transform:none;background:var(--hi);padding:.2rem .6rem;border:2px solid;border-radius:12px;box-shadow:var(--shadow-sm);pointer-events:none}
 	.steps {gap:.35rem;padding-top:1rem}
 	.step {min-height:44px}
 	.step.on {background:var(--card);box-shadow:var(--shadow-sm);outline:2px solid var(--line)}
@@ -364,7 +489,7 @@
 		.reward {animation:pop .3s ease-out}
 		.stage {animation:arrive .18s ease-out}
 	}
-	@keyframes pop {from{transform:translate(-50%,6px) scale(.7)} 60%{transform:translate(-50%,0) scale(1.14)}}
+	@keyframes pop {from{transform:translateY(6px) scale(.7)} 60%{transform:translateY(0) scale(1.14)}}
 	@keyframes arrive {from{opacity:.4;transform:translateY(6px)}}
 	@media(max-width:650px){
 		.top {padding:.3rem .45rem;gap:.2rem}
@@ -386,6 +511,47 @@
 		.step:disabled {opacity:1;color:#635871}
 		.step:disabled .dot {background:#e6dfed;color:#61546d}
 		.step .lbl {font-size:.75rem}
+	}
+
+
+	.shell {height:100dvh;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+	main {flex:1;min-height:0;width:100%;overflow-y:auto;overscroll-behavior:contain;scroll-padding:1rem}
+	.top,.steps,.rail {flex:none}
+	.caption {display:flex;align-items:center;gap:.6rem;font-weight:800;font-size:1.07rem;min-width:0;margin-right:auto}
+	.hint {margin:1.1rem 0 0;color:var(--muted-fg);font-size:.92rem}
+	.controlGrid {display:grid;grid-template-columns:1fr 1fr;gap:.8rem}
+	.controlGrid :is(button,a) {min-height:48px;justify-content:center;border:1px solid #cbbfdf;background:white;border-radius:14px;text-decoration:none;font-weight:600;font-size:1rem;box-shadow:none}
+	.controlGrid .settings {grid-column:1/-1}
+	progress {width:100%;accent-color:var(--primary)}
+	.rail {display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:.5rem;background:var(--card);border-top:1px solid #d4cae1;padding:6px max(12px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+	.rail button {display:grid;place-items:center;align-content:center;gap:2px;background:none;border:0;min-height:50px;font-size:.8rem;font-weight:600}
+	.rail svg {width:22px;height:22px;stroke:currentColor;stroke-width:2.25;stroke-linecap:round;fill:none}
+	.rail .handle {background:var(--primary-soft);color:var(--primary-2);border-radius:17px;font-size:1rem;touch-action:none;user-select:none;-webkit-touch-callout:none}
+	.handle span {height:4px;width:32px;background:currentColor;border-radius:5px}
+	@media(max-width:820px){
+		.shell {position:fixed;inset:var(--tot-y,0px) 0 auto;height:var(--tot-h,100dvh)}
+		.top {position:static;min-height:52px;gap:.8rem;padding:calc(8px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left));background:var(--card);border-bottom:1px solid #d7cde4}
+		.xp {display:grid;gap:1px 8px}.bar{width:100%}.points {display:inline}
+		main {padding:1rem max(16px,env(safe-area-inset-right)) 1rem max(16px,env(safe-area-inset-left))}
+		.steps {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem;padding:4px;overflow:visible}
+		.steps .step {display:flex;flex-direction:row;gap:.6rem;min-height:62px;border-radius:15px;background:#f4effa;max-width:none;padding:.65rem;text-align:left;color:var(--fg)}
+		.steps .step.on {outline:2px solid var(--primary);background:var(--primary-soft);box-shadow:none}
+		.steps .step .lbl {display:inline;font-size:.95rem;line-height:1.2}
+		.steps .step .dot {flex:none}
+		.steps .step:disabled {opacity:.65}
+		.toasts {bottom:calc(74px + env(safe-area-inset-bottom))}
+		.shell:has(:global(input:focus)) .rail {display:none}
+	}
+	@media(max-height:465px) and (max-width:820px){
+		.top {min-height:40px;padding-block:calc(3px + env(safe-area-inset-top)) 3px}
+		.rail button {min-height:44px}
+		.rail {padding-block:2px calc(2px + env(safe-area-inset-bottom))}
+	}
+
+
+	@media(max-width:820px){
+		.stage {height:100%;min-height:0}
+		.stage > :global(section:not(.tasks)) {padding-bottom:1rem}
 	}
 
 </style>

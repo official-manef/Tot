@@ -1,8 +1,10 @@
 <script lang="ts">
+	import More from './More.svelte';
+	import Sheet from './Sheet.svelte';
 	import Spark from './Spark.svelte';
 	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
 	import { flip } from 'svelte/animate';
-	import { fly, scale } from 'svelte/transition';
+	import { scale } from 'svelte/transition';
 	import type { Outcome } from '#lib/engine/types.ts';
 	import { tagLabel } from '#lib/content/tags.ts';
 	import { pickQuote, type Tone } from '#lib/content/quotes.ts';
@@ -27,12 +29,17 @@
 		shownAt = performance.now();
 		lockedUntil = shownAt + 240;
 	}
+	$effect(()=>{
+		const watcher = new MutationObserver(visibility);
+		watcher.observe(document.body,{attributes:true,attributeFilter:['open'],subtree:true,childList:true});
+		return ()=>watcher.disconnect();
+	});
 	let pausedAt: number | null = null;
 	const allIncluded = $derived((a?.ranking.length ?? 0) <= app.topK);
 	const english = $derived(i18n.locale === 'en');
 	function visibility() {
 		const now = performance.now();
-		if (document.hidden) pausedAt ??= now;
+		if (document.hidden || document.querySelector('dialog[open]')) pausedAt ??= now;
 		else if (pausedAt !== null) {
 			shownAt += now - pausedAt;
 			pausedAt = null;
@@ -51,7 +58,7 @@
 	$effect(() => {
 		void cardKey;
 		shownAt = performance.now();
-		pausedAt = document.hidden ? shownAt : null;
+		pausedAt = document.hidden || document.querySelector('dialog[open]') ? shownAt : null;
 		picked = null;
 	});
 
@@ -75,7 +82,7 @@
 	});
 
 	function answer(outcome: Outcome) {
-		if (reviewing || performance.now() < lockedUntil || document.hidden || !card || picked || !('a' in card) || !('b' in card)) return;
+		if (document.querySelector('dialog[open]') || reviewing || performance.now() < lockedUntil || document.hidden || !card || picked || !('a' in card) || !('b' in card)) return;
 		picked = outcome;
 		reviewPair = pairOnly;
 		lockedUntil = performance.now() + 240;
@@ -195,7 +202,7 @@
 
 	function openClarify(id: string) {
 		clarify = clarify === id ? null : id;
-		if (clarify) requestAnimationFrame(() => document.getElementById('clarification')?.scrollIntoView({ block: 'nearest' }));
+		
 		renameText = itemById(id)?.title ?? '';
 		parts = ['', ''];
 		aiErr = '';
@@ -346,7 +353,8 @@
 
 						{#if clarify}
 							{@const it = itemById(clarify)}
-							<div class="card clarify" id="clarification" transition:fly={{ y: -6 }}>
+							<Sheet title={english?'Edit or split task':'Ubah atau pecah tugas'} close={()=>clarify=null}>
+								<div class="clarify">
 								<p><b>{it?.title}</b>{t(': apa yang membuatnya sulit dipilih?')}</p>
 								<div class="row">
 									<button class="btn small" disabled={app.run?.itemId === clarify} onclick={() => defer(clarify!)}>{t('Tunda dulu')}</button>
@@ -367,7 +375,7 @@
 								</div>
 								<button class="btn ghost small" onclick={() => (clarify = null)}>{english ? 'Close' : 'Tutup'}</button>
 								{#if aiErr}<p class="err small" role="alert">{aiErr}</p>{/if}
-							</div>
+							</div></Sheet>
 						{/if}
 					{/if}
 				</div>
@@ -375,7 +383,8 @@
 			{#if !reviewing && card.kind !== 'done'}<p class="muted small center-t keys">{t('Keyboard: ← kiri · → kanan · ↓ sama · Z batal')}</p>{/if}
 		</section>
 
-		<aside class="live" aria-label={t('Urutan sementara')}>
+		<More title={english?'View live ranking':'Lihat urutan sementara'}>
+		<aside class="live"  aria-label={t('Urutan sementara')}>
 			<h3>{t('Urutan sementara')}</h3>
 			{#if card.kind === 'duel' && !reviewing}<p class="muted small">{t(card.reason)}</p>{/if}
 			{#if a.budget.asked > 0}
@@ -407,6 +416,7 @@
 				<button class="btn small" onclick={finish}>{t('Cukup, lihat hasil')}</button>
 			{/if}
 		</aside>
+		</More>
 	</div>
 {/if}
 

@@ -31,8 +31,8 @@
 <section class="stack narrow">
 	{#if n !== 2}
 	<div>
-		<h2>{i18n.locale === 'id' ? 'Berapa menit untuk memilih?' : 'How long do you have?'}</h2>
-		<p class="muted">{i18n.locale === 'id' ? 'Mulai dari satu menit. Kamu bisa berhenti lebih awal.' : 'Try one minute. You can finish early.'}</p>
+		<h2>{i18n.locale === 'id' ? 'Berapa menit untuk mengurutkan tugas?' : 'How long can you spend sorting tasks?'}</h2>
+		<p class="muted">{i18n.locale === 'id' ? 'Pilih waktu untuk membandingkan tugas. Waktu mengerjakannya kamu atur setelah melihat hasil.' : 'This is time to compare tasks. You’ll plan your work time after you see the results.'}</p>
 	</div>
 	<div class="chips big" role="radiogroup" aria-label={t('Menit')}>
 		{#each MINUTES as m (m)}
@@ -43,7 +43,7 @@
 	</div>
 
 	<div>
-		<h3>{t('Berapa yang mau difokuskan sekarang?')}</h3>
+		<h3>{i18n.locale==='id'?'Berapa tugas yang ingin kamu dahulukan?':'How many tasks do you want to tackle first?'}</h3>
 		
 		<div class="chips" role="radiogroup" aria-label={t('Jumlah fokus')}>
 			{#each TOPS as tk (tk)}
@@ -51,7 +51,7 @@
 					class="chip"
 					role="radio"
 					aria-checked={app.topK === tk}
-					onclick={() => ((app.topK = tk), save())}>{tk} {t('teratas')}</button
+					onclick={() => ((app.topK = tk), save())}>{tk} {i18n.locale==='id'?'tugas':tk===1?'task':'tasks'}</button
 				>
 			{/each}
 		</div>

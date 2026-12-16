@@ -1,4 +1,5 @@
 <script lang="ts">
+	import More from './More.svelte';
 	import Spark from './Spark.svelte';
 	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
 	import { onDestroy } from 'svelte';
@@ -302,7 +303,7 @@
 		{/if}
 		<div>
 			<h2>{t('Atur sesi fokus')}</h2>
-			<p class="muted">{t('Pilih ritme. Aturan jeda, minum, dan ganti proyek diurus otomatis, dan selalu ada alasannya.')}</p>
+			<p class="muted">{i18n.locale==='id'?'Pilih durasi kerja dan istirahat. Contoh 25/5 berarti fokus 25 menit, lalu jeda 5 menit.':'Choose work and rest intervals. For example, 25/5 means 25 minutes of focus and a 5-minute break.'}</p>
 		</div>
 		<div class="pair">
 			{#each recommended as key (key)}
@@ -325,7 +326,7 @@
 			</div>
 		</details>
 		<div>
-			<h3>{t('Waktu yang tersedia sekarang')}</h3>
+			<h3>{i18n.locale==='id'?'Berapa lama kamu bisa bekerja, termasuk jeda?':'How long can you work, including breaks?'}</h3>
 			<div class="chips">
 				{#each [30, 60, 120, 180, 240] as m (m)}
 					<button class="chip" aria-pressed={app.minutesAvailable === m} onclick={() => ((app.minutesAvailable = m), save())}
@@ -340,6 +341,7 @@
 			<span class="spacer"></span>
 			<button class="btn primary" disabled={!plan.blocks.some(b => b.kind === 'focus')} onclick={begin}>{t('Mulai blok pertama')}</button>
 		</div>
+		<More title={i18n.locale==='id'?'Lihat jadwal fokus dan jeda':'View focus and break schedule'}>
 		<div class="card">
 			<h3>{t('Rencana')}</h3>
 			{#each plan.notes as n (n)}<p class="note small">{t(n)}</p>{/each}
@@ -365,7 +367,7 @@
 					.join(' · ')}. {t('Rencana menyesuaikan jawabanmu setelah tiap blok.')}
 			</p>
 		</div>
-
+		</More>
 	</section>
 {/if}
 
