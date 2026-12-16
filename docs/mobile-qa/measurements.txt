@@ -1,0 +1,82 @@
+beforelog
+375 01-home {"sw":375,"title":[],"task":[],"small":4}
+375 02-empty {"sw":375,"title":[],"task":[],"small":0}
+375 03-settings {"sw":375,"title":[],"task":[],"small":0}
+375 04-intro {"sw":375,"title":[],"task":[],"small":0}
+375 05-import {"sw":375,"title":[],"task":[],"small":0}
+320 06-filled {"sw":320,"title":[[270,44],[59,96]],"task":[[293,134],[293,113]],"small":0}
+360 06-filled {"sw":360,"title":[[55,120],[99,48]],"task":[[333,185],[333,65]],"small":0}
+390 06-filled {"sw":390,"title":[[41,192],[129,48]],"task":[[363,209],[363,65]],"small":0}
+430 06-filled {"sw":430,"title":[[81,96],[169,48]],"task":[[403,113],[403,65]],"small":0}
+768 06-filled {"sw":768,"title":[[350,44],[438,44]],"task":[[672,61],[672,61]],"small":0}
+1280 06-filled {"sw":1280,"title":[[350,44],[438,44]],"task":[[672,61],[672,61]],"small":0}
+375 06-filled {"sw":375,"title":[[26,336],[114,48]],"task":[[348,353],[348,65]],"small":1}
+375 07-all-items {"sw":375,"title":[[26,336],[114,48]],"task":[[348,353],[348,65]],"small":1}
+375 08-tags {"sw":375,"title":[[26,336],[114,48]],"task":[[348,665],[348,65]],"small":1}
+375 09-time {"sw":375,"title":[],"task":[],"small":0}
+375 10-pair {"sw":375,"title":[],"task":[],"small":0}
+375 11-clarify {"sw":375,"title":[],"task":[],"small":0}
+375 12-reward {"sw":375,"title":[],"task":[],"small":0}
+375 13-checkpoint {"sw":375,"title":[],"task":[],"small":0}
+375 14-results {"sw":375,"title":[],"task":[],"small":0}
+320 15-ranking {"sw":320,"title":[],"task":[],"small":0}
+390 15-ranking {"sw":390,"title":[],"task":[],"small":0}
+1280 15-ranking {"sw":1280,"title":[],"task":[],"small":0}
+375 15-ranking {"sw":375,"title":[],"task":[],"small":0}
+375 16-plan {"sw":375,"title":[],"task":[],"small":0}
+375 17-timer {"sw":375,"title":[],"task":[],"small":0}
+375 18-feel {"sw":375,"title":[],"task":[],"small":0}
+375 19-break {"sw":375,"title":[],"task":[],"small":0}
+375 20-math {"sw":375,"title":[],"task":[],"small":1}
+375 21-en {"sw":375,"title":[],"task":[],"small":4}
+complete []
+
+afterlog
+375 01-home {"sw":375,"title":[],"task":[],"small":4}
+375 02-empty {"sw":375,"title":[],"task":[],"small":0}
+375 03-settings {"sw":375,"title":[],"task":[],"small":0}
+375 04-intro {"sw":375,"title":[],"task":[],"small":0}
+375 05-import {"sw":375,"title":[],"task":[],"small":0}
+320 06-filled {"sw":320,"title":[[218,44],[218,44]],"task":[[293,87],[293,87]],"small":0}
+360 06-filled {"sw":360,"title":[[258,44],[258,44]],"task":[[333,87],[333,87]],"small":0}
+390 06-filled {"sw":390,"title":[[288,44],[288,44]],"task":[[363,87],[363,87]],"small":0}
+430 06-filled {"sw":430,"title":[[328,44],[328,44]],"task":[[403,87],[403,87]],"small":0}
+768 06-filled {"sw":768,"title":[[597,44],[597,44]],"task":[[672,87],[672,87]],"small":0}
+1280 06-filled {"sw":1280,"title":[[597,44],[597,44]],"task":[[672,87],[672,87]],"small":0}
+375 06-filled {"sw":375,"title":[[273,44],[273,44]],"task":[[348,87],[348,87]],"small":0}
+375 07-all-items {"sw":375,"title":[[273,44],[273,44]],"task":[[348,87],[348,87]],"small":0}
+375 08-tags {"sw":375,"title":[[273,44],[273,44]],"task":[[348,399],[348,87]],"small":0}
+375 09-time {"sw":375,"title":[],"task":[],"small":0}
+375 10-pair {"sw":375,"title":[],"task":[],"small":0}
+375 11-clarify {"sw":375,"title":[],"task":[],"small":0}
+375 12-reward {"sw":375,"title":[],"task":[],"small":0}
+375 13-checkpoint {"sw":375,"title":[],"task":[],"small":0}
+375 14-results {"sw":375,"title":[],"task":[],"small":0}
+320 15-ranking {"sw":320,"title":[],"task":[],"small":0}
+390 15-ranking {"sw":390,"title":[],"task":[],"small":0}
+1280 15-ranking {"sw":1280,"title":[],"task":[],"small":0}
+375 15-ranking {"sw":375,"title":[],"task":[],"small":0}
+375 16-plan {"sw":375,"title":[],"task":[],"small":0}
+375 17-timer {"sw":375,"title":[],"task":[],"small":0}
+375 18-feel {"sw":375,"title":[],"task":[],"small":0}
+375 19-break {"sw":375,"title":[],"task":[],"small":0}
+375 20-math {"sw":375,"title":[],"task":[],"small":1}
+375 21-en {"sw":375,"title":[],"task":[],"small":4}
+complete []
+
+edgelog
+375 22-leading-number {"sw":375,"title":[[273,44],[273,44]],"task":[[348,61],[348,61]],"small":0}
+PASS preserve leading year
+PASS invalid JSON retained, no fake task
+375 23-invalid {"sw":375,"title":[[273,44],[273,44]],"task":[[348,61],[348,61]],"small":0}
+375 24-quick {"sw":375,"title":[],"task":[],"small":0}
+375 25-deferred {"sw":375,"title":[[273,44],[273,44]],"task":[[348,105],[348,61]],"small":0}
+PASS defer returns to list without XP
+375 26-review {"sw":375,"title":[],"task":[],"small":0}
+375 27-quick-result {"sw":375,"title":[],"task":[],"small":0}
+PASS active timer task protected
+375 28-protected {"sw":375,"title":[[273,44],[273,44]],"task":[[348,82],[348,61]],"small":0}
+320 29-long {"sw":320,"title":[[218,44],[218,44]],"task":[[293,82],[293,61]],"small":0}
+PASS long title has a usable column
+PASS timer and tasks persist
+complete []
