@@ -41,7 +41,12 @@ function request(worker: ServiceWorker, action: string) {
 
 export async function inspect(action: 'status' | 'repair' | 'clean' = 'status', silent = false) {
 	const worker = registration?.active;
-	if (!worker || pwa.working) return;
+	if (pwa.working) return;
+	if (!worker || worker.state === 'redundant') {
+		if (action === 'repair') await checkUpdate();
+		else if (!silent) pwa.feedback = 'unavailable';
+		return;
+	}
 	pwa.working = true;
 	try {
 		const info = await request(worker, action);
@@ -55,7 +60,7 @@ export async function inspect(action: 'status' | 'repair' | 'clean' = 'status', 
 			: info.deferred ? 'shared' : action === 'repair' ? 'repaired' : info.removed ? 'cleaned' : 'clean';
 	} catch {
 		pwa.cached = null;
-		if (!silent) pwa.feedback = 'error';
+		if (!silent) pwa.feedback = 'unavailable';
 	} finally {
 		pwa.working = false;
 	}
@@ -78,7 +83,8 @@ function watch() {
 		if (['installed', 'activated', 'redundant'].includes(worker.state)) {
 			pwa.installing = false;
 			worker.removeEventListener('statechange', changed);
-			if (worker.state === 'redundant' && !registration?.waiting) pwa.feedback = 'error';
+			if (worker.state === 'redundant' && !registration?.waiting)
+				pwa.feedback = registration?.active ? 'error' : 'unavailable';
 		}
 	});
 }
@@ -90,13 +96,21 @@ export async function checkUpdate(manual = true) {
 	pwa.checking = true;
 	if (manual) pwa.feedback = '';
 	try {
-		if (!registration) bind(await navigator.serviceWorker.register('/service-worker.js', { type: 'module', updateViaCache: 'none' }));
-		else await registration.update();
+		// An unsuccessful first install can leave a registration object with no
+		// workers. Calling update() on that stale object can never recover it.
+		const current = await navigator.serviceWorker.getRegistration();
+		if (!current?.active && !current?.installing && !current?.waiting) {
+			bind(await navigator.serviceWorker.register('/service-worker.js', { type:'module', updateViaCache:'none' }));
+		} else {
+			bind(current);
+			if (!current.installing && !current.waiting) await current.update();
+		}
 		if (registration?.waiting) pwa.pending = true;
-		if (manual && !pwa.pending && !pwa.installing && pwa.feedback !== 'error') pwa.feedback = 'current';
+		if (manual && !pwa.pending && !pwa.installing && !pwa.feedback)
+			pwa.feedback = registration?.active ? 'current' : 'unavailable';
 		if (!pwa.installing && !pwa.pending) await inspect('clean', true);
 	} catch {
-		if (manual) pwa.feedback = 'error';
+		if (manual) pwa.feedback = registration?.active ? 'error' : 'unavailable';
 	} finally {
 		pwa.checking = false;
 	}
@@ -123,6 +137,7 @@ function changed() {
 		reloadNeeded = true;
 		pwa.snoozed = false;
 	}
+	if (pwa.feedback === 'unavailable') pwa.feedback = '';
 	void inspect('status', true);
 }
 

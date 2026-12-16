@@ -81,8 +81,8 @@ export function fresh(): Saved {
 }
 
 function load(): Saved {
-	if (typeof localStorage === 'undefined') return fresh();
 	try {
+		if (typeof localStorage === 'undefined') return fresh();
 		const raw = localStorage.getItem(KEY);
 		if (!raw) return fresh();
 		const parsed = JSON.parse(raw) as Partial<Saved>;
