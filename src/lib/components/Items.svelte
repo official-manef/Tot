@@ -258,7 +258,9 @@
 						{/snippet}
 						<form id="task-edit" class="stack task-edit" onsubmit={updateItem}>
 							<label class="field">{en?'Task name':'Nama tugas'}
-								<input type="text" maxlength="120" required bind:value={title} oninput={()=>duplicate=false}/>
+								<textarea rows="2" maxlength="120" required bind:value={title}
+									oninput={()=>{title=title.replace(/[\r\n]+/g,' ');duplicate=false}}
+									onkeydown={(e)=>{if(e.key==='Enter' && !e.isComposing){e.preventDefault();e.currentTarget.form?.requestSubmit()}}}></textarea>
 							</label>
 							{#if duplicate}<p role="alert">{en?'Already listed':'Nama tugas sudah ada'}</p>{/if}
 							<label class="field">{en?'Estimated minutes (optional)':'Perkiraan durasi (menit, opsional)'}
@@ -424,6 +426,9 @@
 	.interval label {min-width:0}
 	.danger {color:var(--bad);margin:.6rem auto 0}
 	.task-edit {gap:.85rem}
+	.task-edit textarea {field-sizing:content;min-height:calc(4lh + 1.1rem + 4px);max-height:16rem;line-height:1.4;overscroll-behavior:none}
+	.task-edit textarea[required] {min-height:calc(2lh + 1.1rem + 4px)}
+	.tasks .list:has(dialog[open]) {overflow:hidden}
 	.hint {padding:0 .25rem .35rem;color:var(--primary-2)}
 	.task-edit summary {display:flex;min-height:44px;align-items:center;justify-content:space-between}
 	.task-edit summary::after {content:'+'}
@@ -431,7 +436,7 @@
 	@media(max-width:960px) {
 		.tasks {gap:.7rem;display:flex;flex-direction:column;height:100%;min-height:0}
 		.tasks > :not(.list){flex:none}
-		.tasks .list {flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;align-content:start;padding:2px 2px .75rem}
+		.tasks .list {flex:1;min-height:0;overflow-y:auto;overscroll-behavior:none;align-content:start;padding:2px 2px .75rem}
 		.item {border:1.5px solid #d0c4e0;border-radius:16px;gap:0;padding:.3rem .65rem;background:var(--card);box-shadow:0 2px 0 #33245012}
 		.item:has(.title:focus-visible) {outline:2px solid var(--primary);outline-offset:-2px}
 		.title {font-size:1rem}

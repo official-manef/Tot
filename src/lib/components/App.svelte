@@ -65,13 +65,15 @@
 			cancelAnimationFrame(frame);
 			frame=requestAnimationFrame(()=>{
 				if(viewport && viewport.scale!==1) return;
-				const h=viewport?.height ?? innerHeight;
-				const y=viewport?.offsetTop ?? 0;
+				// Elastic scrolling can report offsets outside the layout viewport.
+				const h=Math.min(innerHeight,viewport?.height ?? innerHeight);
+				const y=Math.max(0,Math.min(viewport?.offsetTop ?? 0,innerHeight-h));
+				const resized=root.style.getPropertyValue('--tot-h')!==h+'px';
 				root.style.setProperty('--tot-h',h+'px');
 				root.style.setProperty('--tot-y',y+'px');
 				root.style.setProperty('--tot-bottom',Math.max(0,innerHeight-h-y)+'px');
 				const current=document.activeElement;
-				if(current instanceof HTMLElement && current.matches('textarea,input,select')){
+				if(resized && h<innerHeight && current instanceof HTMLElement && current.matches('textarea,input,select')){
 					const bounds=current.getBoundingClientRect();
 					if(bounds.bottom>y+h-12 || bounds.top<y+52) current.scrollIntoView({block:'center',behavior:'instant'});
 				}
@@ -563,7 +565,7 @@
 
 
 	.shell {height:100dvh;display:flex;flex-direction:column;min-height:0;overflow:hidden}
-	main {flex:1;min-height:0;width:100%;overflow-y:auto;overscroll-behavior:contain;scroll-padding:1rem}
+	main {flex:1;min-height:0;width:100%;overflow-y:auto;overscroll-behavior:none;scroll-padding:1rem}
 	.top,.steps,.rail {flex:none}
 	.caption {display:flex;align-items:center;gap:.6rem;font-weight:800;font-size:1.07rem;min-width:0;margin-right:auto}
 	.hint {margin:1.1rem 0 0;color:var(--muted-fg);font-size:.92rem}
