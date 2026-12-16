@@ -11,9 +11,14 @@
 		{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}));
 	let permission = $state<NotificationPermission | null>(null);
 	onMount(() => {
-		if ('Notification' in window && 'ServiceWorkerRegistration' in window && 'showNotification' in ServiceWorkerRegistration.prototype)
-			permission = Notification.permission;
+		const updatePermission = () => {
+			if ('Notification' in window && 'ServiceWorkerRegistration' in window && 'showNotification' in ServiceWorkerRegistration.prototype)
+				permission = Notification.permission;
+		};
+		updatePermission();
+		window.addEventListener('focus',updatePermission);
 		void inspect('status', true);
+		return () => window.removeEventListener('focus',updatePermission);
 	});
 	async function enableAlerts() {
 		try { permission = await Notification.requestPermission(); }
