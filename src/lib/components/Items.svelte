@@ -29,7 +29,10 @@
 		const it=app.items.find(i=>i.id===open);
 		if(!it || !title.trim()) return;
 		duplicate=app.items.some(i=>i.active && i.id!==open && i.title.toLowerCase()===title.trim().toLowerCase());
-		if(duplicate) return;
+		if(duplicate) {
+			(e.currentTarget as HTMLFormElement).querySelector<HTMLInputElement>('input[type=text]')?.focus();
+			return;
+		}
 		it.title=title.trim();
 		it.note=note.trim() || undefined;
 		it.durationMin=minutes;
@@ -250,7 +253,10 @@
 				</div>
 				{#if open === it.id}
 					<Sheet title={en?'Task details':'Detail tugas'} close={()=>open=null}>
-						<form class="stack task-edit" onsubmit={updateItem}>
+						{#snippet actions()}
+							<button class="btn primary" type="submit" form="task-edit" disabled={!title.trim()}>{en?'Save changes':'Simpan perubahan'}</button>
+						{/snippet}
+						<form id="task-edit" class="stack task-edit" onsubmit={updateItem}>
 							<label class="field">{en?'Task name':'Nama tugas'}
 								<input type="text" maxlength="120" required bind:value={title} oninput={()=>duplicate=false}/>
 							</label>
@@ -284,7 +290,6 @@
 									{/each}
 								</div>
 							</details>
-							<button class="btn primary" disabled={!title.trim()}>{en?'Save changes':'Simpan perubahan'}</button>
 						</form>
 						<div class="tools">
 					{#if it.active}
