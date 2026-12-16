@@ -1,8 +1,55 @@
 <script lang="ts">
+	import Sheet from './Sheet.svelte';
+	import Bulk from './Bulk.svelte';
+	import type { TaskDraft, Cadence } from '#lib/content/tasks.ts';
+	const en=$derived(i18n.locale==='en');
+	let title=$state('');
+	let note=$state('');
+	let minutes=$state<number | undefined>();
+	let every=$state<number | undefined>(1);
+	let repeat=$state(false);
+	let unit=$state<Cadence['unit']>('week');
+	let selected=$state<string[]>([]);
+	let duplicate=$state(false);
+	let deleting=$state(false);
+	function edit(it:typeof app.items[number]){
+		title=it.title;
+		note=it.note ?? '';
+		minutes=it.durationMin;
+		every=it.routine?.every ?? 1;
+		repeat=!!it.routine;
+		unit=it.routine?.unit ?? 'week';
+		selected=[...it.tags];
+		deleting=false;
+		duplicate=false;
+		open=it.id;
+	}
+	function updateItem(e:SubmitEvent){
+		e.preventDefault();
+		const it=app.items.find(i=>i.id===open);
+		if(!it || !title.trim()) return;
+		duplicate=app.items.some(i=>i.active && i.id!==open && i.title.toLowerCase()===title.trim().toLowerCase());
+		if(duplicate) return;
+		it.title=title.trim();
+		it.note=note.trim() || undefined;
+		it.durationMin=minutes;
+		it.routine=repeat && every ? { every, unit } : undefined;
+		it.tags=[...selected];
+		save();
+		open=null;
+	}
+	function cadence(r:Cadence) {
+		return en ? 'Every '+r.every+' '+r.unit+(r.every===1?'':'s') : 'Tiap '+r.every+' '+({day:'hari',week:'minggu',month:'bulan'})[r.unit];
+	}
+	function accept(rows: TaskDraft[]){
+		for(const r of rows) app.items.push({id:uid(),active:true,title:r.title,tags:[...r.tags],durationMin:r.durationMin,routine:r.routine,note:r.note});
+		gain(XP.addItem*rows.length);
+	}
+
 	import Spark from './Spark.svelte';
 	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
 	import { flip } from 'svelte/animate';
-	import { fly } from 'svelte/transition';
+	
 	import { TAGS, tagLabel } from '#lib/content/tags.ts';
 	import { ai, app, save, uid, type Stage } from '#lib/state/app.svelte.ts';
 	import { XP, gain } from '#lib/state/game.ts';
@@ -11,9 +58,9 @@
 
 	let draft = $state('');
 	let rejected = $state(false);
-	let bulk = $state('');
+
 	let showBulk = $state(false);
-	let importError = $state(false);
+
 	let open = $state<string | null>(null);
 	let busy = $state<string | null>(null);
 	let aiError = $state('');
@@ -46,47 +93,7 @@
 		const before = app.items.length;
 		add(draft);
 		rejected = before === app.items.length;
-		if (!rejected) draft = '';
-	}
-
-	function importList() {
-		const raw = bulk.trim();
-		importError = false;
-		if (!raw) return;
-		const rows: { title: string; tags: string[] }[] = [];
-		try {
-			if (raw.startsWith('[') || raw.startsWith('{')) {
-				const parsed = JSON.parse(raw);
-				const list = Array.isArray(parsed) ? parsed : parsed?.items;
-				if (!Array.isArray(list) || !list.length) throw Error();
-				for (const entry of list) {
-					const title = typeof entry === 'string' ? entry : entry?.title;
-					if (typeof title !== 'string' || !title.trim()) throw Error();
-					const tags = TAGS.filter(tag => Array.isArray(entry?.tags) && entry.tags.includes(tag.key)).map(tag => tag.key);
-					rows.push({ title, tags });
-				}
-			} else {
-				for (const line of raw.split(/\r?\n/)) {
-					const title = line.trim().replace(/^(?:[-*•]|\d+[.)])\s+/, '');
-					if (title) rows.push({ title, tags: [] });
-				}
-			}
-			if (!rows.length || rows.length + app.items.length > MAX) throw Error();
-			const before = app.items.length;
-			for (const row of rows) add(row.title, row.tags);
-			if (before === app.items.length) throw Error();
-			bulk = '';
-			showBulk = false;
-		} catch {
-			importError = true;
-		}
-	}
-
-	function toggleTag(id: string, tag: string) {
-		const it = app.items.find((i) => i.id === id);
-		if (!it) return;
-		it.tags = it.tags.includes(tag) ? it.tags.filter((t) => t !== tag) : [...it.tags, tag];
-		save();
+		if (!rejected) {draft = ''; if(active.length>=2 && document.activeElement instanceof HTMLElement)document.activeElement.blur()}
 	}
 
 	function remove(id: string) {
@@ -129,6 +136,7 @@
 			for (const p of splitFor.parts) add(p, it.tags);
 		}
 		splitFor = null;
+		open=null;
 		save();
 	}
 
@@ -151,6 +159,7 @@
 	function answerGrill(tag?: string) {
 		if (!grillFor) return;
 		if (tag) {
+			if(!selected.includes(tag)) selected=[...selected,tag];
 			const it = app.items.find((i) => i.id === grillFor!.id);
 			if (it && !it.tags.includes(tag)) it.tags = [...it.tags, tag];
 		}
@@ -161,18 +170,18 @@
 	}
 </script>
 
-<section class="stack">
+<section class="stack tasks">
 	<div class="mission card">
 		{#key active.length >= 2}<Spark size={68} celebrate={active.length >= 2}/>{/key}
 		<div aria-live="polite">
 			<h2>{i18n.locale === 'id' ? ['Tulis dua tugas','Satu lagi!','Siap memilih!'][Math.min(2,active.length)] : ['List two tasks','One more!','Ready to choose!'][Math.min(2,active.length)]}</h2>
-			<p class="muted">{active.length < 2 ? (i18n.locale === 'id' ? 'Apa yang ingin kamu kerjakan hari ini?' : 'What do you want to work on today?') : (i18n.locale === 'id' ? 'Ketuk tugas untuk menambah tag, atau langsung lanjut.' : 'Tap a task for tags, or continue.')}</p>
+			<p class="muted">{active.length < 2 ? (i18n.locale === 'id' ? 'Apa yang ingin kamu kerjakan hari ini?' : 'What do you want to work on today?') : (i18n.locale === 'id' ? 'Ketuk tugas untuk mengatur durasi, rutinitas, atau tag.' : 'Tap a task for duration, repeat schedule or tags.')}</p>
 			<div class="slots" aria-hidden="true"><span class:filled={active.length > 0}></span><span class:filled={active.length > 1}></span></div>
 		</div>
 	</div>
 	<form class="row add" onsubmit={submit}>
 		<input
-			type="text"
+			type="text" enterkeyhint="done"
 			bind:value={draft}
 			oninput={() => rejected = false}
 			placeholder={i18n.locale === 'id' ? 'Mis. Kirim laporan' : 'E.g. Send report'}
@@ -182,46 +191,49 @@
 		<button class="btn primary" disabled={!draft.trim()}>{t('Tambah')}</button>
 	</form>
 	{#if rejected}<p class="err" role="alert">{i18n.locale === 'id' ? 'Tugas sudah ada atau daftar penuh.' : 'Task already listed or list full.'}</p>{/if}
-	<div class="row">
-		<button class="btn small" onclick={() => (showBulk = !showBulk)}>{t('Tempel banyak / impor daftar')}</button>
+	<div class="row imports">
+		<button class="btn small" onclick={() => (showBulk = !showBulk)}>{en?'Import or copy prompt':'Impor atau salin prompt'}</button>
 		{#if app.items.length === 0}
 			<button class="btn small" onclick={() => EXAMPLE.forEach(([title, tags]) => add(t(title), [...tags]))}>{t('Pakai contoh')}</button>
 		{/if}
 		<span class="spacer"></span>
 		<span class="muted small">{t('{n} aktif · maks {m}', { n: active.length, m: MAX })}</span>
 	</div>
-	{#if showBulk}
-		<div class="card stack" transition:fly={{ y: -8 }}>
-			<label class="field"
-				>{t('Satu item per baris, atau JSON daftar dari orang lain')}
-				<textarea oninput={() => importError = false} bind:value={bulk} placeholder={t('Item satu') + '\n' + t('Item dua')}></textarea>
-			</label>
-			{#if importError}
-				<p class="err" role="alert">{i18n.locale === 'id' ? 'Periksa format, tugas duplikat, dan batas 60 tugas. Teks tetap tersimpan di kolom ini.' : 'Check the format, duplicates and 60-task limit. Your text is still in this field.'}</p>
-			{/if}
-			<div class="row"><button class="btn primary small" disabled={!bulk.trim()} onclick={importList}>{t('Masukkan')}</button></div>
+	{#if !app.items.length}
+		<div class="budget">
+			<h3>{en?'How much time can you set aside to sort your tasks?':'Bisa sisihkan berapa menit untuk mengurutkan tugas?'}</h3>
+			<p class="muted small">{en?'Just for deciding what comes first. You can change this later.':'Ini waktu untuk menentukan mana yang dikerjakan dulu. Durasi kerja diatur nanti.'}</p>
+			<div class="chips">
+				{#each [1,3,5,10,15] as minutes (minutes)}
+					<button class="chip" aria-pressed={minutes*60===app.budgetS} onclick={()=>{app.budgetS=minutes*60;save()}}>{minutes} {en?'min':'mnt'}</button>
+				{/each}
+			</div>
 		</div>
 	{/if}
+	{#if showBulk}<Bulk close={()=>showBulk=false} add={accept}/>{/if}
 
 	{#if aiError}<p class="err" role="alert">AI: {aiError}</p>{/if}
 
 	{#if active.length >= 2}
 		<div class="dock"><button class="btn primary" onclick={() => go('waktu')}>{t('Lanjut')} →</button></div>
 	{/if}
-	<ul class="list">
+	<ul class="list" aria-label={en?'Tasks':'Daftar tugas'}>
 		{#each app.items as it (it.id)}
-			<li class="item" class:off={!it.active} animate:flip={{ duration: 220 }} in:fly={{ y: 10 }}>
+			<li class="item" class:off={!it.active} animate:flip={{ duration: 220 }}>
 				<div class="head">
 					<button
 						class="title"
 						aria-expanded={open === it.id}
-						onclick={() => (open = open === it.id ? null : it.id)}
+						onclick={() => edit(it)} aria-haspopup="dialog"
 					>
 						{it.title}
 						{#if !it.active}<span class="muted small">{t('(ditunda/dipecah)')}</span>{/if}
 					</button>
-					<button type="button" class="btn ghost small remove" disabled={app.run?.itemId === it.id}
-						aria-label={t('Hapus {x}', { x: it.title })} onclick={() => remove(it.id)}>✕</button>
+					<button type="button" class="btn ghost small remove" aria-label={(en?'Details for ':'Detail ')+it.title}
+						aria-haspopup="dialog" onclick={()=>edit(it)}>•••</button>
+					{#if it.routine || it.durationMin}
+						<div class="hint small">{[it.durationMin ? it.durationMin+' min' : '', it.routine ? cadence(it.routine):''].filter(Boolean).join(' · ')}</div>
+					{/if}
 					{#if it.tags.length}
 						<div class="tags small">
 							{#each it.tags as tag}<span>{tagLabel(tag)}</span>{/each}
@@ -230,7 +242,46 @@
 					{#if app.run?.itemId === it.id}
 						<span class="hint small">{i18n.locale === 'id' ? 'Sedang dipakai di sesi fokus' : 'In use in the focus session'}</span>
 					{/if}
-					<div class="tools">
+				</div>
+				{#if open === it.id}
+					<Sheet title={en?'Task details':'Detail tugas'} close={()=>open=null}>
+						<form class="stack task-edit" onsubmit={updateItem}>
+							<label class="field">{en?'Task name':'Nama tugas'}
+								<input type="text" maxlength="120" required bind:value={title} oninput={()=>duplicate=false}/>
+							</label>
+							{#if duplicate}<p role="alert">{en?'Already listed':'Nama tugas sudah ada'}</p>{/if}
+							<label class="field">{en?'Estimated minutes (optional)':'Perkiraan durasi (menit, opsional)'}
+								<input type="number" inputmode="numeric" min="1" max="1440" step="1" placeholder="25" bind:value={minutes}/>
+							</label>
+							<label class="toggle"><input type="checkbox" bind:checked={repeat}/>{en?'Recurring task':'Tugas rutin'}</label>
+							{#if repeat}
+								<div class="interval">
+									<label class="field">{en?'Every':'Setiap'}<input type="number" inputmode="numeric" required min="1" max="365" step="1" bind:value={every}/></label>
+									<label class="field">{en?'Unit':'Satuan'}
+										<select bind:value={unit}>
+											<option value="day">{en?'Days':'Hari'}</option>
+											<option value="week">{en?'Weeks':'Minggu'}</option>
+											<option value="month">{en?'Months':'Bulan'}</option>
+										</select>
+									</label>
+								</div>
+								<p class="muted small">{en?'This interval stays on the task. Calendar reminders are not connected yet.':'Jeda ini dicatat di tugas. Pengingat kalender belum terhubung.'}</p>
+							{/if}
+							<label class="field">{en?'Notes':'Catatan'}<textarea maxlength="400" bind:value={note} placeholder={en?'First step, deadline or dependency':'Langkah pertama, tenggat, atau orang yang ditunggu'}></textarea></label>
+							<details>
+								<summary>{en?'Task tags':'Tag tugas'} ({selected.length})</summary>
+								<div class="chips">
+									{#each TAGS as tg (tg.key)}
+										<button type="button" class="chip" aria-pressed={selected.includes(tg.key)} title={t(tg.hint)}
+											onclick={()=>selected=selected.includes(tg.key)?selected.filter(x=>x!==tg.key):[...selected,tg.key]}>
+											{tg.icon} {t(tg.label)}
+										</button>
+									{/each}
+								</div>
+							</details>
+							<button class="btn primary" disabled={!title.trim()}>{en?'Save changes':'Simpan perubahan'}</button>
+						</form>
+						<div class="tools">
 					{#if it.active}
 						{#if aiReady(ai)}
 							<button class="btn ghost small" disabled={busy === it.id} onclick={() => doGrill(it.id)}
@@ -242,19 +293,18 @@
 						<button class="btn ghost small" onclick={() => ((it.active = true), save())}>{t('Aktifkan')}</button>
 					{/if}
 					</div>
-				</div>
-				{#if open === it.id}
-					<div class="chips" transition:fly={{ y: -6, duration: 150 }}>
-						{#each TAGS as tg (tg.key)}
-							<button
-								class="chip"
-								aria-pressed={it.tags.includes(tg.key)}
-								title={t(tg.hint)}
-								onclick={() => toggleTag(it.id, tg.key)}>{tg.icon} {t(tg.label)}</button
-							>
-						{/each}
-					</div>
-				{/if}
+						{#if aiError}<p role="alert">{aiError}</p>{/if}
+						{#if app.run?.itemId!==it.id}
+							{#if deleting}
+								<div class="row">
+									<p>{en?'Delete this task and its comparisons?':'Hapus tugas beserta jawaban yang terkait?'}</p>
+									<button class="btn" onclick={()=>deleting=false}>{t('Batal')}</button>
+									<button class="btn danger" onclick={()=>{open=null;remove(it.id)}}>{en?'Delete':'Hapus'}</button>
+								</div>
+							{:else}
+								<button class="btn ghost danger" onclick={()=>deleting=true}>{en?'Delete task':'Hapus tugas'}</button>
+							{/if}
+						{/if}
 				{#if grillFor?.id === it.id}
 					{@const g = grillFor.qs[grillFor.i]}
 					<div class="grill">
@@ -279,13 +329,12 @@
 						</div>
 					</div>
 				{/if}
+					</Sheet>
+				{/if}
 			</li>
 		{/each}
 	</ul>
 
-	{#if active.length >= 2 && app.items.length > 5}
-		<div class="dock"><button class="btn primary" onclick={() => go('waktu')}>{t('Lanjut')} →</button></div>
-	{/if}
 </section>
 
 <style>
@@ -357,5 +406,48 @@
 	.dock button {width:100%}
 	.add input {min-width:0}
 	@media(max-width:420px){.mission {padding:.8rem;gap:.65rem}.row {gap:.5rem}.add .btn {padding-inline:.75rem}}
+
+
+	.toggle {display:flex;align-items:center;gap:.7rem;font-weight:600;min-height:44px}
+	.toggle input {width:22px;height:22px;accent-color:var(--primary)}
+	.interval {display:grid;grid-template-columns:1fr 1.6fr;gap:.8rem}
+	.interval label {min-width:0}
+	.danger {color:var(--bad);margin:.6rem auto 0}
+	.task-edit {gap:.85rem}
+	.hint {padding:0 .25rem .35rem;color:var(--primary-2)}
+	.task-edit summary {display:flex;min-height:44px;align-items:center;justify-content:space-between}
+	.task-edit summary::after {content:'+'}
+	.task-edit details[open] summary::after {content:'−'}
+	@media(max-width:820px) {
+		.tasks {gap:.7rem;display:flex;flex-direction:column;height:100%;min-height:0}
+		.tasks > :not(.list){flex:none}
+		.tasks .list {flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;align-content:start;padding:2px 2px .75rem}
+		.item {border:1.5px solid #d0c4e0;border-radius:16px;gap:0;padding:.3rem .65rem;background:var(--card);box-shadow:0 2px 0 #33245012}
+		.item:has(.title:focus-visible) {outline:2px solid var(--primary);outline-offset:-2px}
+		.title {font-size:1rem}
+		.dock {order:4}
+		.imports {gap:.3rem}
+		.imports button {box-shadow:none;border:0;color:var(--primary-2);background:transparent;padding:0 .15rem;text-align:left}
+		.imports .small {font-size:.875rem}
+		.imports .spacer {display:none}
+		.imports > :last-child {margin-left:auto}
+		.mission {background:transparent;padding:0;border:none;box-shadow:none}
+		.mission p {font-size:.93rem}
+		.mission h2 {margin:0 0 .25rem}
+		.slots {display:none}
+		.add input {border-width:2px}
+	}
+	@media(max-width:820px) and (max-height:600px) {
+		.tasks {height:auto;min-height:100%}
+		.tasks .list {overflow:visible;flex:auto}
+		.mission p,.mission :global(svg) {display:none}
+		.dock {order:0}
+	}
+
+
+	.budget {padding:1rem;background:var(--card);border-radius:18px;border:1px solid #e2d8ec}
+	.budget h3 {font:600 1.1rem/1.3 var(--font)}
+	.budget .chip {padding:.3rem .6rem;min-width:44px}
+	.tasks:has(.add input:focus) .budget {display:none}
 
 </style>

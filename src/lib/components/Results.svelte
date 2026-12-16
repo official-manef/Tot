@@ -1,4 +1,5 @@
 <script lang="ts">
+	import More from './More.svelte';
 	import Spark from './Spark.svelte';
 	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
 	import { flip } from 'svelte/animate';
@@ -59,7 +60,7 @@
 		return JSON.stringify(
 			{
 				kind: 'pilih-prioritas/list',
-				items: app.items.filter((i) => i.active).map((i) => ({ title: i.title, tags: i.tags }))
+				items: app.items.filter((i) => i.active).map((i) => ({ title: i.title, tags: i.tags, durationMin:i.durationMin, routine:i.routine }))
 			},
 			null,
 			2
@@ -170,6 +171,7 @@
 			</p>
 		{/if}
 
+		<More title={i18n.locale==='id'?'Urutan lengkap dan pola pilihan':'Ranking and decision patterns'}>
 		<div class="grid">
 			<div class="card">
 				<h3>{t('Urutan lengkap')}</h3>
@@ -227,6 +229,8 @@
 			</div>
 		</div>
 
+		</More>
+		<More title={i18n.locale==='id'?'Bagikan atau gabungkan daftar':'Share or merge lists'}>
 		<div class="card stack">
 			<h3>{t('Bagikan dan gabungkan')}</h3>
 			<p class="muted small">
@@ -261,7 +265,9 @@
 			{/if}
 		</div>
 
+		</More>
 		{#if app.badges.length}
+			<More title={t('Lencana')}>
 			<div class="card">
 				<h3>{t('Lencana')}</h3>
 				<div class="chips">
@@ -270,6 +276,7 @@
 					{/each}
 				</div>
 			</div>
+			</More>
 		{/if}
 	</section>
 {/if}

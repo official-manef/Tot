@@ -1,4 +1,5 @@
 <script lang="ts">
+	import More from './More.svelte';
 	import type { Locale } from '#lib/i18n/locale.ts';
 	import { HOME_PATH, HOW_PATH, LANDING } from '#lib/seo/copy.ts';
 	import { BRAND, origin, PUBLISHER } from '#lib/seo/site.ts';
@@ -85,6 +86,7 @@
 		</div>
 	</section>
 
+	<More title={locale==='id'?'Cara kerja dan pertanyaan umum':'How it works and FAQs'}>
 	<section aria-labelledby="how">
 		<h2 id="how">{c.howTitle}</h2>
 		<ol class="steps">
@@ -117,6 +119,7 @@
 		<a class="btn primary big" href="/app" onclick={() => remember(locale)}>{c.cta}</a>
 		<p class="muted small"><a href={HOW_PATH[locale]}>{c.learnMore}</a> · <a href="/llms.txt">llms.txt</a></p>
 	</section>
+	</More>
 </main>
 
 <footer class="foot muted small">© {new Date().getFullYear()} {PUBLISHER.name} · <a href={PUBLISHER.url}>manef.dev</a></footer>
@@ -260,6 +263,17 @@
 		.steps li {grid-template-columns:auto 1fr;column-gap:1rem}
 		.steps .n {grid-row:span 2}
 		nav {white-space:normal}
+	}
+
+
+	@media(max-width:820px){
+		.landing {gap:1rem;padding-bottom:1rem;max-width:32rem}
+		.bar {max-width:32rem}
+		.hero {margin-top:0;gap:1rem;grid-template-columns:1fr;text-align:center}
+		.scene {width:min(100%,49dvh);margin:auto}
+		.intro h1 {font-size:clamp(1.8rem,6vw,2.5rem)}
+		.foot {padding:.5rem 1rem}
+		nav a {min-height:44px}
 	}
 
 </style>

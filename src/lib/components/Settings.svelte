@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Sheet from './Sheet.svelte';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { PROVIDERS, aiReady, coach } from '#lib/ai/byok.ts';
 	import { ai, app, fresh, resetAll, save } from '#lib/state/app.svelte.ts';
@@ -6,7 +7,7 @@
 	import { QUOTE_COUNT } from '#lib/content/quotes.ts';
 	let { close }: { close: () => void } = $props();
 
-	let dialog: HTMLDialogElement;
+	
 	let test = $state('');
 	let busy = $state(false);
 	let backup = $state('');
@@ -18,7 +19,7 @@
 	let keyMsg = $state('');
 
 	$effect(() => {
-		dialog.showModal();
+		
 		void refreshStatus();
 	});
 
@@ -70,14 +71,8 @@
 	}
 </script>
 
-<dialog bind:this={dialog} onclose={close} aria-labelledby="set-title">
+<Sheet title={t('Pengaturan')} {close}>
 	<div class="stack">
-		<div class="row">
-			<h2 id="set-title">{t('Pengaturan')}</h2>
-			<span class="spacer"></span>
-			<button class="btn ghost small" onclick={() => dialog.close()} aria-label={t('Tutup')}>✕</button>
-		</div>
-
 		<section class="stack">
 			<h3>{t('Akun')}</h3>
 			{#if !cloud.enabled}
@@ -182,7 +177,7 @@
 			{#if confirmReset}
 				<div class="row">
 					<span class="small">{t('Hapus semua item, jawaban, XP, dan profil?')}</span>
-					<button class="btn small danger" onclick={() => (resetAll(), (confirmReset = false), dialog.close())}
+					<button class="btn small danger" onclick={() => (resetAll(), (confirmReset = false), close())}
 						>{t('Ya, hapus')}</button
 					>
 					<button class="btn small" onclick={() => (confirmReset = false)}>{t('Batal')}</button>
@@ -196,22 +191,9 @@
 			{t('Mesin hitung Rust (WASM): Bradley–Terry–Davidson Bayesian, pemilihan pertanyaan berbasis informasi, cek tiap 5 jawaban. {n} kutipan dalam 3 nada.', { n: QUOTE_COUNT })}
 		</p>
 	</div>
-</dialog>
+</Sheet>
 
 <style>
-	dialog {
-		width: min(36rem, calc(100vw - 2rem));
-		max-height: calc(100vh - 2rem);
-		border: var(--bw2) solid var(--line);
-		border-radius: var(--radius);
-		background: var(--card);
-		box-shadow:var(--shadow);
-		color: var(--fg);
-		padding: 1.25rem;
-	}
-	dialog::backdrop {
-		background: rgb(20 12 40 / 55%);
-	}
 	.danger {
 		border-color: var(--bad);
 		color: var(--bad);

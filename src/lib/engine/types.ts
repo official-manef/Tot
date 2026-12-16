@@ -8,6 +8,8 @@ export interface Item {
 	tags: string[];
 	active: boolean;
 	note?: string;
+	durationMin?: number;
+	routine?: import('#lib/content/tasks.ts').Cadence;
 }
 
 export interface Decision {
