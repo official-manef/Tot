@@ -19,6 +19,14 @@
 
 	let shownAt = 0;
 	let lockedUntil = 0;
+	let reviewPair = $state(false);
+	const pairOnly = $derived(a?.ranking.length === 2);
+	const reviewing = $derived(pairOnly && reviewPair && card?.kind === 'duel');
+	function compareAgain() {
+		reviewPair = false;
+		shownAt = performance.now();
+		lockedUntil = shownAt + 240;
+	}
 	let pausedAt: number | null = null;
 	const allIncluded = $derived((a?.ranking.length ?? 0) <= app.topK);
 	const english = $derived(i18n.locale === 'en');
@@ -67,8 +75,9 @@
 	});
 
 	function answer(outcome: Outcome) {
-		if (performance.now() < lockedUntil || document.hidden || !card || picked || !('a' in card) || !('b' in card)) return;
+		if (reviewing || performance.now() < lockedUntil || document.hidden || !card || picked || !('a' in card) || !('b' in card)) return;
 		picked = outcome;
+		reviewPair = pairOnly;
 		lockedUntil = performance.now() + 240;
 		const rtMs = Math.round(performance.now() - shownAt);
 		const kind = card.kind === 'duel' ? 'duel' : 'probe';
@@ -90,6 +99,7 @@
 
 
 	function undo() {
+		reviewPair = false;
 		app.rewardedAnswers ??= app.decisions.length;
 		const last = app.decisions.pop();
 		if (last?.kind === 'probe') app.checkpointsDone = Math.max(0, app.checkpointsDone - 1);
@@ -117,6 +127,7 @@
 	}
 
 	function finish() {
+		if (reviewing && performance.now() < lockedUntil) return;
 		award('tuntas');
 		if (a && a.consistency >= 0.9 && app.decisions.length >= 10) award('jujur');
 		if (app.decisions.length && !app.rankingRewarded) {
@@ -192,7 +203,7 @@
 		if (e.key === 'z' || e.key === 'Backspace') undo();
 	}
 
-	const progress = $derived(card?.kind === 'done' ? 1 : a ? Math.min(1, a.budget.asked / Math.max(1, a.budget.planned)) : 0);
+	const progress = $derived(reviewing || card?.kind === 'done' ? 1 : a ? Math.min(1, a.budget.asked / Math.max(1, a.budget.planned)) : 0);
 </script>
 
 <svelte:window onkeydown={onkey} />
@@ -205,7 +216,7 @@
 		<section class="arena">
 			<div class="meta row">
 				<span class="pill">{english ? 'Choices' : 'Pilihan'} · {a.budget.asked}</span>
-				{#if card.kind === 'duel'}<span class="muted small">{english ? 'Next check' : 'Cek berikut'} · {5 - a.budget.asked % 5}</span>{/if}
+				{#if card.kind === 'duel' && !pairOnly}<span class="muted small">{english ? 'Next check' : 'Cek berikut'} · {5 - a.budget.asked % 5}</span>{/if}
 				<span class="spacer"></span>
 				<button class="btn ghost small" onclick={undo} disabled={!app.decisions.length}>{t('↶ Batal')}</button>
 			</div>
@@ -218,7 +229,19 @@
 
 			{#key cardKey}
 				<div class="round">
-					{#if card.kind === 'done'}
+					{#if reviewing}
+						<div class="card done">
+							<div class="trophy"><Spark size={96} celebrate /></div>
+							<h2>{english ? 'Choice saved!' : 'Pilihan tersimpan!'}</h2>
+							<p>{app.decisions.at(-1)?.outcome === 'tie'
+								? (english ? 'You marked a tie. The order is tentative.' : 'Kamu memilih seri. Urutannya masih sementara.')
+								: (english ? 'See your ranking now, or compare these two again.' : 'Lihat hasil sekarang atau bandingkan keduanya sekali lagi.')}</p>
+							<div class="row center">
+								<button class="btn primary" onclick={finish}>{t('Lihat hasil')}</button>
+								<button class="btn" onclick={compareAgain}>{english ? 'Check again' : 'Cek lagi'}</button>
+							</div>
+						</div>
+					{:else if card.kind === 'done'}
 						<div class="card done" in:scale>
 							<div class="trophy"><Spark celebrate size={102}/></div>
 							<h2>{t('Selesai.')}</h2>
@@ -339,15 +362,15 @@
 					{/if}
 				</div>
 			{/key}
-			<p class="muted small center-t keys">{t('Keyboard: ← kiri · → kanan · ↓ sama · Z batal')}</p>
+			{#if !reviewing && card.kind !== 'done'}<p class="muted small center-t keys">{t('Keyboard: ← kiri · → kanan · ↓ sama · Z batal')}</p>{/if}
 		</section>
 
 		<aside class="live" aria-label={t('Urutan sementara')}>
 			<h3>{t('Urutan sementara')}</h3>
-			{#if card.kind === 'duel'}<p class="muted small">{t(card.reason)}</p>{/if}
+			{#if card.kind === 'duel' && !reviewing}<p class="muted small">{t(card.reason)}</p>{/if}
 			{#if a.budget.asked > 0}
 				<p class="muted small">
-					{#if !allIncluded}{english ? 'Top group' : 'Kelompok teratas'} {Math.round(a.certainty * 100)}% · {/if}
+					{#if !allIncluded}{english ? 'Top group' : 'Kelompok teratas'} {Math.floor(a.certainty * 100)}% · {/if}
 					{t('Konsisten')} {Math.round(a.consistency * 100)}%
 				</p>
 			{/if}
@@ -368,9 +391,9 @@
 				{/each}
 			</ol>
 			<p class="muted small">
-				{t('{r} pertanyaan tersisa dari rencana ±{m} menit.', { r: a.budget.remaining, m: Math.round(app.budgetS / 60) })}
+				{#if !pairOnly && card.kind !== 'done'}{t('{r} pertanyaan tersisa dari rencana ±{m} menit.', { r: a.budget.remaining, m: Math.round(app.budgetS / 60) })}{/if}
 			</p>
-			{#if app.decisions.length >= 3 && card.kind !== 'done'}
+			{#if app.decisions.length >= 3 && card.kind !== 'done' && !reviewing}
 				<button class="btn small" onclick={finish}>{t('Cukup, lihat hasil')}</button>
 			{/if}
 		</aside>
