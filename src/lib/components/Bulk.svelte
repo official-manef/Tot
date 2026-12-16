@@ -1,81 +1,124 @@
 <script lang="ts">
+	import { onMount, tick } from 'svelte';
 	import Sheet from './Sheet.svelte';
 	import { i18n } from '#lib/i18n/i18n.svelte.ts';
 	import { TAGS } from '#lib/content/tags.ts';
-	import { parseTasks, taskPrompt, type TaskDraft } from '#lib/content/tasks.ts';
+	import { looksLikeTasks, parseTasks, taskPrompt, explainImport, TASK_LIMIT, IMPORT_LIMIT, type TaskDraft } from '#lib/content/tasks.ts';
 	import { app } from '#lib/state/app.svelte.ts';
-	let { close, add }: { close:()=>void; add:(rows:TaskDraft[])=>void }=$props();
+
+	let { initial='', close, add }: {initial?:string; close:()=>void; add:(rows:TaskDraft[])=>void}=$props();
 	const en=$derived(i18n.locale==='en');
 	const keys=TAGS.map(t=>t.key);
 	const prompt=$derived(taskPrompt(en,keys));
 	let raw=$state('');
 	let fallback=$state(false);
 	let copied=$state(false);
-	let invalid=$state(false);
+	let error=$state('');
 	let choices=$state<(TaskDraft & {selected:boolean})[]>([]);
 	let skipped=$state(0);
+	let input=$state<HTMLTextAreaElement>();
+	let picker=$state<HTMLInputElement>();
+	let heading=$state<HTMLParagraphElement>();
 	const count=$derived(choices.filter(c=>c.selected).length);
-	const remaining=$derived(60-app.items.length);
+	const remaining=$derived(Math.max(0,TASK_LIMIT-app.items.length));
+	const norm=(s:string)=>s.trim().replace(/\s+/g,' ').toLowerCase();
+	onMount(()=>{if(initial){raw=initial;preview()}});
 	async function copy(){
 		try {await navigator.clipboard.writeText(prompt);copied=true;fallback=false}
 		catch {fallback=true}
 	}
+	function pasted(e:ClipboardEvent){
+		const text=e.clipboardData?.getData('text/plain');
+		if (!text || (!looksLikeTasks(text) && !text.trimStart().startsWith('{'))) return;
+		if (raw && input && input.selectionEnd-input.selectionStart!==raw.length) return;
+		e.preventDefault();
+		raw=text;
+		preview();
+	}
 	function preview(){
-		invalid=false;
+		error='';
 		try {
 			const rows=parseTasks(raw,keys);
-			const seen=new Set(app.items.filter(i=>i.active).map(i=>i.title.toLowerCase()));
+			const seen=new Set(app.items.filter(i=>i.active).map(i=>norm(i.title)));
 			const unique=rows.filter(row=>{
-				const key=row.title.toLowerCase();
+				const key=norm(row.title);
 				if(seen.has(key))return false;
 				seen.add(key);
 				return true;
 			});
 			skipped=rows.length-unique.length;
-			choices=unique.map(r=>({...r,selected:true}));
-			if(!choices.length)invalid=true;
-		} catch {invalid=true}
+			if(!unique.length){error='duplicate';return}
+			input?.blur();
+			choices=unique.map((r,i)=>({...r,selected:i<remaining}));
+			void tick().then(()=>heading?.focus({preventScroll:true}));
+		} catch(e){error=e instanceof Error?e.message:'json'}
+	}
+	async function readFile(){
+		if(!picker)return;
+		const file=picker.files?.[0];
+		if (!file) return;
+		picker.value='';
+		if (file.size>IMPORT_LIMIT){error='size';return}
+		if (!/\.(json|txt)$/i.test(file.name)){error='file';return}
+		try {raw=await file.text();preview()}catch{error='file'}
 	}
 </script>
 <Sheet title={en?'Import tasks':'Masukkan banyak tugas'} {close}>
 	<div class="stack">
 		{#if !choices.length}
+			<label class="field">{en?'Paste JSON from Dot or one task per line':'Tempel JSON dari Dot atau satu tugas per baris'}
+				<textarea bind:this={input} bind:value={raw} spellcheck="false" autocorrect="off" autocapitalize="off"
+					onpaste={pasted} oninput={()=>error=''} placeholder={en?'Send report\nWater plants':'Kirim laporan\nSiram tanaman'}></textarea>
+			</label>
+			{#if error}<p class="err" role="alert">{explainImport(error,en)}</p>{/if}
+			<div class="actions">
+				<input bind:this={picker} type="file" accept=".json,.txt,application/json,text/plain" hidden onchange={readFile}/>
+				<button class="btn file" onclick={()=>picker?.click()}>{en?'Open file':'Buka file'}</button>
+				<button class="btn primary preview" disabled={!raw.trim()} onclick={preview}>{en?'Review tasks':'Periksa daftar'}</button>
+			</div>
+			<p class="muted small">{en?'Nothing is saved until you confirm.':'Tugas baru disimpan setelah kamu menekan Tambah.'}</p>
 			<div>
-				<b>{en?'Have scattered notes?':'Catatan masih berantakan?'}</b>
-				<p class="muted small">{en?'Copy the instructions to your AI, add notes without private data, then paste its JSON here. Nothing is sent automatically.':'Salin prompt ke AI pilihanmu. Tambahkan catatan tanpa data pribadi. AI akan menanyakan hal yang terlewat. Tempel JSON hasilnya di sini.'}</p>
+				<b>{en?'Need a list from Dot?':'Belum punya daftar dari Dot?'}</b>
+				<p class="muted small">{en?'Ask your AI to find unfinished tasks in your conversation. Copy its JSON back here.':'Salin prompt ke Dot. Minta Dot merangkum pekerjaan yang masih terbuka dari obrolanmu. Tempel jawabannya di atas.'}</p>
 				<button class="btn copy" onclick={copy}>{copied?(en?'Copied ✓':'Tersalin ✓'):(en?'Copy AI prompt':'Salin prompt AI')}</button>
 				{#if fallback}<textarea readonly aria-label="Prompt" value={prompt} onfocus={(e)=>e.currentTarget.select()}></textarea>{/if}
 			</div>
-			<label class="field">{en?'Paste one task per line or JSON':'Tempel satu tugas per baris atau JSON'}
-				<textarea bind:value={raw} oninput={()=>invalid=false} placeholder={en?'Send report\nWater plants':'Kirim laporan\nSiram tanaman'}></textarea>
-			</label>
-			{#if invalid}<p role="alert">{en?'No new tasks found. Check duplicates, JSON and field limits.':'Tidak ada tugas baru yang bisa dibaca. Periksa duplikat, JSON, dan batas kolom.'}</p>{/if}
-			<button class="btn primary preview" disabled={!raw.trim()} onclick={preview}>{en?'Review tasks':'Periksa daftar'}</button>
 		{:else}
-			<p>{en?'Choose what to add':'Pilih tugas yang mau ditambahkan'} · {count}/{remaining} {en?'slots left':'slot tersisa'}</p>
+			<p bind:this={heading} tabindex="-1" class="summary">{count} {en?'of':'dari'} {choices.length} {en?'selected':'tugas dipilih'} · {remaining} {en?'slots left':'slot tersisa'}</p>
 			{#if skipped}<p class="muted small">{skipped} {en?'duplicates skipped':'duplikat dilewati'}</p>{/if}
+			{#if choices.length>remaining}
+				<p class="small" role="status">{en?'Up to 60 tasks including deferred ones. Choose only what fits.':'Maksimal 60 tugas termasuk yang ditunda. Pilih sesuai sisa slot.'}</p>
+			{/if}
 			<div class="options">
 				{#each choices as row (row.title)}
-					<label><input type="checkbox" bind:checked={row.selected}/>
+					<label><input type="checkbox" bind:checked={row.selected} disabled={!row.selected && count>=remaining}/>
 						<span>{row.title}
 							{#if row.durationMin}<small> · {row.durationMin} min</small>{/if}
 							{#if row.routine}<small> · {en?'Every':'Tiap'} {row.routine.every} {en?row.routine.unit+(row.routine.every===1?'':'s'):({day:'hari',week:'minggu',month:'bulan'})[row.routine.unit]}</small>{/if}
-							{#if row.note}<small>{row.note}</small>{/if}
+							{#if row.note}<small class="note">{row.note}</small>{/if}
 						</span>
 					</label>
 				{/each}
 			</div>
-			<div class="row"><button class="btn" onclick={()=>choices=[]}>{en?'Edit':'Ubah'}</button>
+			<div class="actions">
+				<button class="btn" onclick={()=>choices=[]}>{en?'Edit':'Ubah'}</button>
 				<button class="btn primary apply" disabled={!count || count>remaining} onclick={()=>{add(choices.filter(c=>c.selected));close()}}>{en?'Add':'Tambah'} {count}</button>
 			</div>
 		{/if}
 	</div>
 </Sheet>
 <style>
-	.options {overflow:auto;max-height:45dvh;overscroll-behavior:contain}
+	.stack {gap:.8rem}
+	.stack p {margin:0}
+	.options {overflow:auto;max-height:min(48dvh,calc(var(--tot-h,100dvh) - 265px));min-height:80px;overscroll-behavior:contain}
 	.options label {display:flex;align-items:center;gap:.85rem;padding:.65rem 0;border-bottom:1px solid #ded8ea;min-height:48px}
-	input {flex:none;width:21px;height:21px;accent-color:var(--primary)}
+	.options span {min-width:0;overflow-wrap:anywhere}
+	.options input {flex:none;width:22px;height:22px;accent-color:var(--primary)}
+	.summary {font-weight:600;outline:none}
+	.actions {display:grid;grid-template-columns:auto minmax(0,1fr);gap:.7rem}
+	.actions button {padding:.6rem .85rem}
+	.err {color:var(--bad)}
 	small {color:var(--muted-fg)}
-	span small:last-child {display:block}
-	.copy {width:100%}
+	.note {display:block}
+	.copy {width:100%;margin-top:.65rem}
 </style>

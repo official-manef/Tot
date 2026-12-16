@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Sheet from './Sheet.svelte';
-	import Bulk from './Bulk.svelte';
-	import type { TaskDraft, Cadence } from '#lib/content/tasks.ts';
+	import { looksLikeTasks } from '#lib/content/tasks.ts';
+	import type { Cadence } from '#lib/content/tasks.ts';
 	const en=$derived(i18n.locale==='en');
 	let title=$state('');
 	let note=$state('');
@@ -41,9 +41,12 @@
 	function cadence(r:Cadence) {
 		return en ? 'Every '+r.every+' '+r.unit+(r.every===1?'':'s') : 'Tiap '+r.every+' '+({day:'hari',week:'minggu',month:'bulan'})[r.unit];
 	}
-	function accept(rows: TaskDraft[]){
-		for(const r of rows) app.items.push({id:uid(),active:true,title:r.title,tags:[...r.tags],durationMin:r.durationMin,routine:r.routine,note:r.note});
-		gain(XP.addItem*rows.length);
+	function routePaste(event:ClipboardEvent){
+		const text=event.clipboardData?.getData('text/plain');
+		if(!text || (!looksLikeTasks(text) && !text.trimStart().startsWith('{') && !/[\r\n]/.test(text.trim()))) return;
+		event.preventDefault();
+		(event.currentTarget as HTMLInputElement).blur();
+		openImport(text);
 	}
 
 	import Spark from './Spark.svelte';
@@ -54,12 +57,12 @@
 	import { ai, app, save, uid, type Stage } from '#lib/state/app.svelte.ts';
 	import { XP, gain } from '#lib/state/game.ts';
 	import { aiReady, grill, splitItem, type GrillQuestion } from '#lib/ai/byok.ts';
-	let { go }: { go: (s: Stage) => void } = $props();
+	let { go, openImport }: { openImport:(text?:string)=>void; go: (s: Stage) => void } = $props();
 
 	let draft = $state('');
 	let rejected = $state(false);
 
-	let showBulk = $state(false);
+	
 
 	let open = $state<string | null>(null);
 	let busy = $state<string | null>(null);
@@ -90,6 +93,7 @@
 
 	function submit(e: SubmitEvent) {
 		e.preventDefault();
+		if(looksLikeTasks(draft) || draft.trimStart().startsWith('{')){openImport(draft);draft='';return}
 		const before = app.items.length;
 		add(draft);
 		rejected = before === app.items.length;
@@ -181,7 +185,7 @@
 	</div>
 	<form class="row add" onsubmit={submit}>
 		<input
-			type="text" enterkeyhint="done"
+			type="text" enterkeyhint="done" onpaste={routePaste}
 			bind:value={draft}
 			oninput={() => rejected = false}
 			placeholder={i18n.locale === 'id' ? 'Mis. Kirim laporan' : 'E.g. Send report'}
@@ -192,7 +196,7 @@
 	</form>
 	{#if rejected}<p class="err" role="alert">{i18n.locale === 'id' ? 'Tugas sudah ada atau daftar penuh.' : 'Task already listed or list full.'}</p>{/if}
 	<div class="row imports">
-		<button class="btn small" onclick={() => (showBulk = !showBulk)}>{en?'Import or copy prompt':'Impor atau salin prompt'}</button>
+		<button class="btn small" onclick={() => openImport()}>{en?'Import or copy prompt':'Impor atau salin prompt'}</button>
 		{#if app.items.length === 0}
 			<button class="btn small" onclick={() => EXAMPLE.forEach(([title, tags]) => add(t(title), [...tags]))}>{t('Pakai contoh')}</button>
 		{/if}
@@ -210,13 +214,14 @@
 			</div>
 		</div>
 	{/if}
-	{#if showBulk}<Bulk close={()=>showBulk=false} add={accept}/>{/if}
+	
 
 	{#if aiError}<p class="err" role="alert">AI: {aiError}</p>{/if}
 
 	{#if active.length >= 2}
 		<div class="dock"><button class="btn primary" onclick={() => go('waktu')}>{t('Lanjut')} →</button></div>
 	{/if}
+	{#if !app.items.length}<p class="empty-guide">{en?'Hold empty space, then swipe to navigate.':'Tahan area kosong, lalu geser untuk membuka menu.'}</p>{/if}
 	<ul class="list" aria-label={en?'Tasks':'Daftar tugas'}>
 		{#each app.items as it (it.id)}
 			<li class="item" class:off={!it.active} animate:flip={{ duration: 220 }}>
@@ -477,5 +482,9 @@
 		.imports {flex-wrap:wrap}
 		.budget {padding:.7rem}
 		.budget p {font-size:.85rem;margin-bottom:.65rem}
+	}
+	.empty-guide {display:none}
+	@media(max-width:960px) and (min-height:710px){
+		.empty-guide {display:block;font-size:.84rem;color:var(--muted-fg);text-align:center;margin:0;pointer-events:none}
 	}
 </style>

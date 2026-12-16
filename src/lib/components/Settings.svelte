@@ -1,11 +1,12 @@
 <script lang="ts">
+	import { looksLikeTasks } from '#lib/content/tasks.ts';
 	import Sheet from './Sheet.svelte';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { PROVIDERS, aiReady, coach } from '#lib/ai/byok.ts';
 	import { ai, app, fresh, resetAll, save } from '#lib/state/app.svelte.ts';
 	import { cloud, refreshStatus, removeKey, saveKey, signOut } from '#lib/state/cloud.svelte.ts';
 	import { QUOTE_COUNT } from '#lib/content/quotes.ts';
-	let { close }: { close: () => void } = $props();
+	let { close, openImport }: { openImport:(text?:string)=>void; close: () => void } = $props();
 
 	
 	let test = $state('');
@@ -59,6 +60,7 @@
 	}
 
 	function importAll() {
+		if(looksLikeTasks(backup) && !/"decisions"\s*:/.test(backup)){openImport(backup);return}
 		try {
 			const j = JSON.parse(backup);
 			if (j.version !== 2) throw new Error(t('Format bukan cadangan Pilih Prioritas v2'));

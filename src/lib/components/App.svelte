@@ -9,6 +9,32 @@
 	const labels = $derived(id ? ['Gaya kerja','Daftar tugas','Atur waktu','Bandingkan','Prioritas','Fokus'] : ['Work style','Tasks','Planning time','Compare','Priorities','Focus']);
 	let gesture:{x:number;y:number;at:number}|null=null;
 	let suppressUntil=0;
+	import { holdMenu } from '#lib/hold-menu.ts';
+	import Bulk from './Bulk.svelte';
+	import type { TaskDraft } from '#lib/content/tasks.ts';
+	import { gain, XP } from '#lib/state/game.ts';
+	let holding=$state(false);
+	let incoming=$state<string|null>(null);
+	function openImport(value=''){
+		drawer=null;
+		settingsOpen=false;
+		if(app.stage!=='daftar') go('daftar');
+		incoming=value;
+	}
+	function accept(rows:TaskDraft[]){
+		const items=rows.map(r=>({id:uid(),active:true,title:r.title,tags:[...r.tags],durationMin:r.durationMin,routine:r.routine,note:r.note}));
+		app.items.push(...items);
+		gain(XP.addItem*items.length);
+		const key=++n;
+		toasts=[{id:key,msg:id?items.length+' tugas ditambahkan':items.length+' tasks added'}];
+		setTimeout(()=>toasts=toasts.filter(t=>t.id!==key),1900);
+		requestAnimationFrame(()=>pane?.querySelector('.item:last-child')?.scrollIntoView({block:'nearest'}));
+	}
+	function openDirection(x:number,y:number){
+		if (!document.querySelector('dialog[open]'))
+			drawer=Math.abs(x)>Math.abs(y)?(x<0?'tools':'progress'):(y<0?'steps':'progress');
+	}
+	onMount(()=>holdMenu(pane,openDirection,active=>holding=active,()=>phone.current));
 	function beginDrag(e:PointerEvent){
 		if(!e.isPrimary) return;
 		gesture={x:e.clientX,y:e.clientY,at:performance.now()};
@@ -21,7 +47,7 @@
 		if(Math.max(Math.abs(x),Math.abs(y))<22) return;
 		suppressUntil=performance.now()+400;
 		if(elapsed<120) return;
-		drawer=Math.abs(x)>Math.abs(y)?(x<0?'tools':'progress'):(y<0?'steps':'progress');
+		openDirection(x,y);
 	}
 	onMount(()=>{
 		// The cached guest shell may have been built in a different language.
@@ -70,7 +96,7 @@
 	import { i18n, setLocale, t } from '#lib/i18n/i18n.svelte.ts';
 	import { onMount } from 'svelte';
 	import { fade, fly } from 'svelte/transition';
-	import { app, dayLog, save, type Stage } from '#lib/state/app.svelte.ts';
+	import { app, dayLog, save, uid, type Stage } from '#lib/state/app.svelte.ts';
 	import { initEngine, rt } from '#lib/state/runtime.svelte.ts';
 	import { level, onToast, addWater } from '#lib/state/game.ts';
 	import { cloud } from '#lib/state/cloud.svelte.ts';
@@ -252,13 +278,13 @@
 				{:else if app.stage === 'kenal'}
 					<Onboarding {go} />
 				{:else if app.stage === 'daftar'}
-					<Items {go} />
+					<Items {go} {openImport} />
 				{:else if app.stage === 'waktu'}
 					<TimeBudget {go} />
 				{:else if app.stage === 'duel'}
 					<Duel {go} />
 				{:else if app.stage === 'hasil'}
-					<Results {go} />
+					<Results {go} {openImport} />
 				{:else if app.stage === 'fokus'}
 					<Focus {go} />
 				{/if}
@@ -266,6 +292,11 @@
 		{/key}
 	{/if}
 </main>
+{#if holding}
+	<div class="gesture-guide" role="status">
+		<span>↑ Menu</span><span>← {id?'Lainnya':'More'} · {id?'Progres':'Progress'} →</span><span>↓ {id?'Progres':'Progress'}</span>
+	</div>
+{/if}
 {#if phone.current}
 	<nav class="rail" aria-label={id?'Menu bawah':'Bottom menu'}>
 		<button onclick={()=>drawer='progress'}>
@@ -285,7 +316,7 @@
 		<Sheet title={drawer==='steps'?'Menu':drawer==='tools'?(id?'Lainnya':'More'):(id?'Progres hari ini':'Today')} close={()=>drawer=null}>
 			{#if drawer==='steps'}
 				{@render navigation()}
-				<p class="hint">{id?'Tahan Menu, lalu geser ↑ untuk pindah halaman, ← untuk alat, atau → dan ↓ untuk progres. Tarik pegangan panel ke bawah untuk menutup.':'Hold Menu and drag up for pages, left for tools, or right or down for progress. Drag the sheet handle down to close.'}</p>
+				<p class="hint">{id?'Tahan area kosong selama sepertiga detik atau tahan tombol Menu. Geser ↑ untuk pindah halaman, ← untuk alat, atau → dan ↓ untuk progres. Tarik pegangan panel ke bawah untuk menutup.':'Hold blank space for a third of a second or hold Menu. Drag up for pages, left for tools, or right or down for progress. Drag the sheet handle down to close.'}</p>
 			{:else if drawer==='tools'}
 				<div class="controlGrid">{@render controls()}
 					<button class="btn" onclick={()=>go('mulai')}>{t('Ke awal')}</button>
@@ -309,8 +340,11 @@
 {/if}
 </div>
 
+ {#if incoming!==null}
+	<Bulk initial={incoming} close={()=>incoming=null} add={accept}/>
+{/if}
 {#if settingsOpen}
-	<Settings close={() => (settingsOpen = false)} />
+	<Settings {openImport} close={() => (settingsOpen = false)} />
 {/if}
 
 <div class="toasts" aria-live="polite">
@@ -572,4 +606,12 @@
 		.rail {padding-block:3px calc(3px + env(safe-area-inset-bottom))}
 		.rail button {min-height:44px}
 	}
+	.gesture-guide {
+		pointer-events:none;position:fixed;top:33%;left:50%;transform:translate(-50%,-50%);
+		z-index:55;display:grid;gap:.5rem;text-align:center;
+		padding:.8rem 1.25rem;border-radius:20px;box-shadow:0 6px 22px #1b11353d;
+		background:var(--line);color:#fff;white-space:nowrap;font-weight:600
+	}
+	.gesture-guide span:first-child {color:var(--hi)}
+ 
 </style>

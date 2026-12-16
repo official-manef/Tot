@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { looksLikeTasks } from '#lib/content/tasks.ts';
 	import More from './More.svelte';
 	import Spark from './Spark.svelte';
 	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
@@ -8,7 +9,7 @@
 	import { analyze, rt } from '#lib/state/runtime.svelte.ts';
 	import { BADGES } from '#lib/state/game.ts';
 	import type { MergeResult } from '#lib/engine/types.ts';
-	let { go }: { go: (s: Stage) => void } = $props();
+	let { go, openImport }: { openImport:(text?:string)=>void; go: (s: Stage) => void } = $props();
 
 	const a = $derived(rt.engine ? analyze({ checkpointsDone: 1e6 }) : null);
 	const top = $derived(a ? a.ranking.slice(0, app.topK) : []);
@@ -78,6 +79,7 @@
 	}
 
 	function doMerge() {
+		if(looksLikeTasks(mergeText) && !/"ranking"\s*:/.test(mergeText)){openImport(mergeText);return}
 		mergeErr = '';
 		merged = null;
 		if (!rt.engine || !a) return;
