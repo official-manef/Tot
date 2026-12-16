@@ -148,6 +148,10 @@
 		it.active = false;
 		app.deferrals += 1;
 		clarify = null;
+		if (app.items.filter(x => x.active).length < 2) {
+			go('daftar');
+			return;
+		}
 		save();
 	}
 
@@ -162,7 +166,11 @@
 	function split(id: string) {
 		const it = itemById(id);
 		const ps = parts.map((p) => p.trim().slice(0, 120)).filter(Boolean);
-		if (!it || ps.length < 2) return;
+		if (!it || ps.length < 2 || app.run?.itemId === id) return;
+		if (app.items.length + ps.length > 60) {
+			aiErr = english ? 'This split exceeds the 60-task limit.' : 'Hasil pemecahan melebihi batas 60 tugas.';
+			return;
+		}
 		it.active = false;
 		for (const p of ps) app.items.push({ id: uid(), title: p, tags: [...it.tags], active: true });
 		clarify = null;
@@ -187,6 +195,7 @@
 
 	function openClarify(id: string) {
 		clarify = clarify === id ? null : id;
+		if (clarify) requestAnimationFrame(() => document.getElementById('clarification')?.scrollIntoView({ block: 'nearest' }));
 		renameText = itemById(id)?.title ?? '';
 		parts = ['', ''];
 		aiErr = '';
@@ -302,7 +311,7 @@
 											<kbd>{side.k}</kbd>
 										</button>
 										{#if card.kind === 'duel' && side.it}
-											<button class="clar" onclick={() => openClarify(side.it!.id)}>{t('Perlu diperjelas?')}</button>
+											<button class="clar" aria-expanded={clarify === side.it.id} onclick={() => openClarify(side.it!.id)}>{t('Perlu diperjelas?')}</button>
 										{/if}
 									</div>
 									{#if side.o === 'a'}<span class="vs">{t('VS')}</span>{/if}
@@ -337,13 +346,13 @@
 
 						{#if clarify}
 							{@const it = itemById(clarify)}
-							<div class="card clarify" transition:fly={{ y: -6 }}>
+							<div class="card clarify" id="clarification" transition:fly={{ y: -6 }}>
 								<p><b>{it?.title}</b>{t(': apa yang membuatnya sulit dipilih?')}</p>
 								<div class="row">
-									<button class="btn small" onclick={() => defer(clarify!)}>{t('Tunda dulu')}</button>
+									<button class="btn small" disabled={app.run?.itemId === clarify} onclick={() => defer(clarify!)}>{t('Tunda dulu')}</button>
 									<span class="muted small">{t('atau ubah:')}</span>
 									<input type="text" bind:value={renameText} aria-label={t('Nama baru')} />
-									<button class="btn small" onclick={() => rename(clarify!)}>{t('Simpan nama')}</button>
+									<button class="btn small" disabled={!renameText.trim()} onclick={() => rename(clarify!)}>{t('Simpan nama')}</button>
 								</div>
 								<div class="row">
 									<span class="muted small">{t('Pecah jadi dua:')}</span>
@@ -354,9 +363,10 @@
 											>{aiBusy ? '…' : t('Saran AI')}</button
 										>
 									{/if}
-									<button class="btn small" onclick={() => split(clarify!)}>{t('Pecah')}</button>
+									<button class="btn small" disabled={app.run?.itemId === clarify || parts.filter(p => p.trim()).length < 2} onclick={() => split(clarify!)}>{t('Pecah')}</button>
 								</div>
-								{#if aiErr}<p class="err small">{aiErr}</p>{/if}
+								<button class="btn ghost small" onclick={() => (clarify = null)}>{english ? 'Close' : 'Tutup'}</button>
+								{#if aiErr}<p class="err small" role="alert">{aiErr}</p>{/if}
 							</div>
 						{/if}
 					{/if}
@@ -707,5 +717,13 @@
 		.round {animation:deal .18s ease-out}
 	}
 	@keyframes deal {from{transform:translateY(6px);opacity:.45}}
+
+
+	.clarify {scroll-margin-block:5rem 1rem}
+	.clarify .row {display:grid;grid-template-columns:minmax(0,1fr);gap:.45rem}
+	.clarify input {min-width:0; width:100%}
+	.clarify .btn {min-height:44px}
+	.clar[aria-expanded=true] {font-weight:700;color:var(--primary-2)}
+	.live .nm {min-width:0;overflow-wrap:anywhere}
 
 </style>

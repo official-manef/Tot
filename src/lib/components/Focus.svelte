@@ -335,6 +335,11 @@
 			</div>
 		</div>
 
+		<div class="row plan-actions">
+			<button class="btn" onclick={() => go('hasil')}>{t('Kembali ke hasil')}</button>
+			<span class="spacer"></span>
+			<button class="btn primary" disabled={!plan.blocks.some(b => b.kind === 'focus')} onclick={begin}>{t('Mulai blok pertama')}</button>
+		</div>
 		<div class="card">
 			<h3>{t('Rencana')}</h3>
 			{#each plan.notes as n (n)}<p class="note small">{t(n)}</p>{/each}
@@ -344,7 +349,7 @@
 						<span class="time">{fmt(b.startMin)}</span>
 						<span class="what">
 							{#if b.kind === 'focus'}
-								<b>{itemById(b.itemId)?.title}</b> · {b.minutes} mnt
+								<b>{itemById(b.itemId)?.title}</b> · {b.minutes} {t('mnt')}
 								<span class="small muted">— {t(b.reason)}</span>
 							{:else}
 								{b.kind === 'long_break' ? t('Jeda panjang') : t('Jeda')} {b.minutes} {t('mnt')} ·
@@ -360,11 +365,7 @@
 					.join(' · ')}. {t('Rencana menyesuaikan jawabanmu setelah tiap blok.')}
 			</p>
 		</div>
-		<div class="row">
-			<button class="btn" onclick={() => go('hasil')}>{t('Kembali ke hasil')}</button>
-			<span class="spacer"></span>
-			<button class="btn primary" disabled={!plan.blocks.some(b => b.kind === 'focus')} onclick={begin}>{t('Mulai blok pertama')}</button>
-		</div>
+
 	</section>
 {/if}
 
@@ -538,7 +539,10 @@
 	.runner {background:var(--card);border:var(--bw) solid var(--line);border-radius:24px;box-shadow:var(--shadow);padding:clamp(.75rem,3vw,2rem)}
 	.ringwrap {max-width:100%;aspect-ratio:1;height:auto}
 	section.stack {max-width:46rem;margin:auto}
-	section.stack > .row:last-child {position:sticky;bottom:0;padding:.75rem 0 calc(.75rem + env(safe-area-inset-bottom));background:var(--sky3)}
-	@media(max-width:520px){section.stack > .row:last-child .btn {flex:1;font-size:.9rem;padding:.4rem}.runner .row button {width:100%}}
-
+	.plan-actions {padding-bottom:.45rem}
+	@media(max-width:520px){
+		.plan-actions .btn {flex:1;font-size:.95rem;padding:.6rem}
+		.plan-actions .spacer {display:none}
+		.runner .row button {width:100%}
+	}
 </style>

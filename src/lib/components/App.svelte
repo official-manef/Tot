@@ -128,7 +128,7 @@
 			></span
 		>
 	{/if}
-	<button class="btn ghost small" onclick={() => (settingsOpen = true)} aria-label={t('Pengaturan')}>⚙️</button>
+	<button class="btn ghost small settings" onclick={() => (settingsOpen = true)} aria-label={t('Pengaturan')}><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 2h6l1 3 3 1 2-1 2 5-3 2 1 3 2 1-3 5-3-1-2 1-1 2H9l-1-3-3-1-2 1-2-5 3-2v-3L1 9l3-5 3 1 2-1z"/><circle cx="12" cy="12" r="3.5"/></svg></button>
 </header>
 
 {#if app.stage !== 'mulai'}
@@ -377,5 +377,15 @@
 		.step:disabled {opacity:.67}
 	}
 	@media(max-width:370px){.points {display:none}.xp {display:flex;flex-direction:column}.bar {width:2.6rem}}
+
+
+	.top .settings {padding:0;color:var(--fg)}
+	.top a {text-decoration:none}
+	@media(max-width:560px) {
+		.top {background:var(--card)}
+		.step:disabled {opacity:1;color:#635871}
+		.step:disabled .dot {background:#e6dfed;color:#61546d}
+		.step .lbl {font-size:.75rem}
+	}
 
 </style>

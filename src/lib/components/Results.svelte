@@ -145,7 +145,7 @@
 						<div class="muted small">
 							<span>{i18n.locale === 'id' ? 'Rentang peringkat 80%' : '80% rank interval'} · {r.rankLo}–{r.rankHi}</span>
 							{#if a.ranking.length > app.topK}
-								· {Math.round(r.pTop * 100)}% {i18n.locale === 'id' ? 'peluang masuk' : 'chance of reaching'} top {app.topK}
+								<br />{i18n.locale === 'id' ? 'Peluang masuk' : 'Chance of reaching'} top {app.topK} · {Math.round(r.pTop * 100)}%
 							{/if}
 						</div>
 					</div>
@@ -187,7 +187,7 @@
 				</ol>
 				{#if app.items.some((i) => !i.active)}
 					<p class="muted small">
-						Ditunda/dipecah: {app.items
+						{i18n.locale === 'id' ? 'Ditunda atau dipecah' : 'Deferred or split'} {app.items
 							.filter((i) => !i.active)
 							.map((i) => i.title)
 							.join(', ')}
@@ -291,7 +291,7 @@
 	}
 	.focus li {
 		display: flex;
-		gap: 0.9rem;
+		gap: 0.8rem;
 		align-items: center;
 		animation: rise 450ms ease both;
 		animation-delay: var(--d);
@@ -306,7 +306,9 @@
 		}
 	}
 	.medal {
-		font-size: 1.8rem;
+		font: 700 1.55rem var(--font-px);
+		flex: 0 0 auto;
+		white-space: nowrap;
 	}
 	.note {
 		background: color-mix(in srgb, var(--hi) 45%, var(--card));
@@ -400,5 +402,11 @@
 
 	.focus li:first-child {background:#fff4c9}
 	@media(max-width:580px){.grid,.focus {grid-template-columns:minmax(0,1fr)}.row .primary {width:100%}}
+
+
+	.focus li > div {min-width:0}
+	.focus li b {font-size:1.15rem;line-height:1.3}
+	.full li {grid-template-columns:1.6rem minmax(0,1fr) auto}
+	.ci {white-space:nowrap}
 
 </style>
