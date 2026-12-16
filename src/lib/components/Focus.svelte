@@ -76,8 +76,11 @@
 		} catch {
 			// Audio blocked: the visual state still changes.
 		}
-		if ('Notification' in window && Notification.permission === 'granted') {
-			new Notification('Pilih Prioritas', { body: app.run?.phase === 'ask' ? t('Blok fokus selesai.') : t('Jeda selesai.') });
+		if ('Notification' in window && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
+			const body = app.run?.phase === 'ask' ? t('Blok fokus selesai.') : t('Jeda selesai.');
+			void navigator.serviceWorker.getRegistration().then(reg => reg?.showNotification('TOT', {
+				body, icon: '/icons/icon-192.png', tag: 'tot-focus'
+			})).catch(() => { /* In-app timer and chime still work. */ });
 		}
 	}
 
@@ -86,7 +89,6 @@
 		app.run = { itemId, phase: 'focus', startedAt: t, endsAt: t + minutes * 60000, minutes, cyclesOnItem };
 		save();
 		speak('mulai');
-		if ('Notification' in window && Notification.permission === 'default') void Notification.requestPermission();
 	}
 
 	function begin() {

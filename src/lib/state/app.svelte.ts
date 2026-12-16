@@ -94,6 +94,7 @@ function load(): Saved {
 }
 
 export const app = $state<Saved>(load());
+export const storage = $state({ failed: false });
 
 /** Which AI source the user picked: the shared default model or their own stored key. */
 export const ai = $state<{ mode: 'default' | 'byok' }>({ mode: 'default' });
@@ -104,12 +105,13 @@ export function onSaved(fn: () => void) {
 }
 
 export function save() {
-	if (typeof localStorage === 'undefined') return;
+	if (typeof window === 'undefined') return;
 	try {
 		app.updatedAt = Date.now();
 		localStorage.setItem(KEY, JSON.stringify($state.snapshot(app)));
+		storage.failed = false;
 	} catch {
-		// Storage full or blocked: the session still works in memory.
+		storage.failed = true;
 	}
 	afterSave?.();
 }

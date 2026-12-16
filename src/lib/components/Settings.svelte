@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { looksLikeTasks } from '#lib/content/tasks.ts';
 	import Sheet from './Sheet.svelte';
+	import PwaSettings from './PwaSettings.svelte';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { PROVIDERS, aiReady, coach } from '#lib/ai/byok.ts';
 	import { ai, app, fresh, resetAll, save } from '#lib/state/app.svelte.ts';
@@ -75,6 +76,7 @@
 
 <Sheet title={t('Pengaturan')} {close}>
 	<div class="stack">
+		<PwaSettings dirty={Boolean(busy || key || model || backup)} />
 		<section class="stack">
 			<h3>{t('Akun')}</h3>
 			{#if !cloud.enabled}
