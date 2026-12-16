@@ -437,7 +437,7 @@
 		.slots {display:none}
 		.add input {border-width:2px}
 	}
-	@media(max-width:960px) and (max-height:600px) {
+	@media(max-width:960px) and (max-height:499px) {
 		.tasks {height:auto;min-height:100%}
 		.tasks .list {overflow:visible;flex:auto}
 		.mission p,.mission :global(svg) {display:none}
@@ -470,4 +470,12 @@
 		.budget {padding:.75rem}
 	}
  
+@media(max-height:665px) and (max-width:960px) {
+		.mission p {display:none}
+		.mission :global(svg) {width:36px;height:36px}
+		.tasks {gap:.55rem}
+		.imports {flex-wrap:wrap}
+		.budget {padding:.7rem}
+		.budget p {font-size:.85rem;margin-bottom:.65rem}
+	}
 </style>

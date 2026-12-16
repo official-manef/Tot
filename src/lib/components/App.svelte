@@ -567,4 +567,9 @@
 		.controlGrid .settings {display:flex;align-items:center}
 		.toasts {top:auto}
 	}
+@media(max-width:960px) and (max-height:660px){
+		main {padding-block:.5rem}
+		.rail {padding-block:3px calc(3px + env(safe-area-inset-bottom))}
+		.rail button {min-height:44px}
+	}
 </style>

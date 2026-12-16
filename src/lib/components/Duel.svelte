@@ -427,7 +427,7 @@
 		gap: 1.25rem;
 		align-items: start;
 	}
-	@media (max-width: 820px) {
+	@media (max-width: 960px) {
 		.layout {
 			grid-template-columns: 1fr;
 		}
@@ -735,5 +735,32 @@
 	.clarify .btn {min-height:44px}
 	.clar[aria-expanded=true] {font-weight:700;color:var(--primary-2)}
 	.live .nm {min-width:0;overflow-wrap:anywhere}
+
+
+	@media(max-width:960px){
+		kbd,.keys {display:none}
+		.layout {grid-template-columns:minmax(0,1fr);gap:.85rem}
+	}
+	@media(max-width:960px) and (max-height:740px){
+		.meta {gap:.18rem}
+		.meta .btn {padding:.35rem .5rem}
+		.meta .small {font-size:.8rem}
+		.pick {min-height:clamp(60px,11dvh,82px);padding:.6rem}
+		.pick .t {font-size:1.06rem}
+		.prompt .ask {font-size:1.13rem;margin:0}
+		.prompt :global(svg) {width:40px;height:40px}
+		.track {margin:0 0 .5rem;height:.65rem}
+		.pair {margin:.45rem 0 .2rem}
+		.layout {gap:.55rem}
+	}
+	@media(min-width:561px) and (max-width:960px) and (max-height:500px){
+		.layout {grid-template-columns:minmax(0,1fr) 10.5rem}
+		.arena {position:relative}
+		.prompt {margin-left:auto;width:55%;position:absolute;top:5px;right:0}
+		.arena:has(.prompt) .meta {width:44%}
+		.meta .muted {display:none}
+		.prompt .ask {font-size:1rem}
+		.prompt :global(svg) {display:none}
+	}
 
 </style>
