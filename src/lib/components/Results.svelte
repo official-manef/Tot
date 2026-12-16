@@ -128,15 +128,9 @@
 		<div class="row">
 			<Spark celebrate size={60}/><h2>{t('Fokus sekarang')}</h2>
 			<span class="spacer"></span>
-			{#if a.ranking.length > app.topK}
-				<span class="meter">{i18n.locale === 'id' ? 'Peluang tetap terpilih' : 'Selection probability'} · {Math.floor(a.certainty * 100)}%</span>
-			{/if}
-			<span class="meter" title={t('Jawaban tegas yang sejalan dengan urutan akhir')}
-				>{t('Konsisten')} <b>{Math.round(a.consistency * 100)}%</b></span
-			>
+			
 		</div>
 
-		<p class="muted small">{i18n.locale === 'id' ? 'Persentase ini memperkirakan peluang tugas yang sama tetap terpilih. Urutannya bisa berubah.' : 'Group probability measures whether the same tasks make the cut. Their order can change.'}</p>
 		<ol class="focus">
 			{#each top as r, i (r.id)}
 				<li class="card" style="--d:{i * 90}ms">
@@ -171,7 +165,14 @@
 			</p>
 		{/if}
 
-		<More title={i18n.locale==='id'?'Urutan lengkap dan pola pilihan':'Ranking and decision patterns'}>
+		<More title={i18n.locale==='id'?'Urutan, peluang, dan pola pilihan':'Ranking, probabilities and patterns'}>
+		<div class="row">{#if a.ranking.length > app.topK}
+				<span class="meter">{i18n.locale === 'id' ? 'Peluang tetap terpilih' : 'Selection probability'} · {Math.floor(a.certainty * 100)}%</span>
+			{/if}
+			<span class="meter" title={t('Jawaban tegas yang sejalan dengan urutan akhir')}
+				>{t('Konsisten')} <b>{Math.round(a.consistency * 100)}%</b></span
+			></div>
+		<p class="muted small">{i18n.locale === 'id' ? 'Persentase ini memperkirakan peluang tugas yang sama tetap terpilih. Urutannya bisa berubah.' : 'Group probability measures whether the same tasks make the cut. Their order can change.'}</p>
 		<div class="grid">
 			<div class="card">
 				<h3>{t('Urutan lengkap')}</h3>
@@ -416,4 +417,17 @@
 	.full li {grid-template-columns:1.6rem minmax(0,1fr) auto}
 	.ci {white-space:nowrap}
 
+@media(max-width:580px) {
+		.stack {gap:.7rem}
+		.focus {margin:0;max-height:32dvh;overflow-y:auto;padding:0 3px .5rem;scroll-padding:.5rem}
+		.focus li {padding:.75rem}
+		.row .btn {padding:.5rem .65rem;font-size:.95rem}
+		.stack > .row:first-child :global(svg) {height:44px;width:44px}
+	}
+	@media(max-height:665px) and (max-width:580px) {
+		.stack {gap:.5rem}
+		.stack > .row:first-child :global(svg) {height:34px;width:34px}
+		.row .btn {padding:.4rem .5rem;font-size:.86rem}
+		.focus {max-height:25dvh}
+	}
 </style>
