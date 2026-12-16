@@ -23,7 +23,7 @@
 		const lines = [
 			`# ${t('Prioritas')} — ${d}`,
 			'',
-			t('Keyakinan {c}% · konsistensi {k}% · {n} jawaban.', { c: Math.round(a.certainty * 100), k: Math.round(a.consistency * 100), n: app.decisions.length }),
+			t('Keyakinan {c}% · konsistensi {k}% · {n} jawaban.', { c: Math.floor(a.certainty * 100), k: Math.round(a.consistency * 100), n: app.decisions.length }),
 			'',
 			`## ${t('Fokus sekarang')}`,
 			...top.map((r, i) => `${i + 1}. ${itemById(r.id)?.title}`),
@@ -128,18 +128,18 @@
 			<Spark celebrate size={60}/><h2>{t('Fokus sekarang')}</h2>
 			<span class="spacer"></span>
 			{#if a.ranking.length > app.topK}
-				<span class="meter">{i18n.locale === 'id' ? 'Kelompok teratas' : 'Top group'} · {Math.round(a.certainty * 100)}%</span>
+				<span class="meter">{i18n.locale === 'id' ? 'Peluang tetap terpilih' : 'Selection probability'} · {Math.floor(a.certainty * 100)}%</span>
 			{/if}
 			<span class="meter" title={t('Jawaban tegas yang sejalan dengan urutan akhir')}
 				>{t('Konsisten')} <b>{Math.round(a.consistency * 100)}%</b></span
 			>
 		</div>
 
-		<p class="muted small">{i18n.locale === 'id' ? 'Angka kelompok mengukur peluang tugas yang sama masuk pilihan teratas. Urutannya bisa berubah.' : 'Group probability measures whether the same tasks make the cut. Their order can change.'}</p>
+		<p class="muted small">{i18n.locale === 'id' ? 'Persentase ini memperkirakan peluang tugas yang sama tetap terpilih. Urutannya bisa berubah.' : 'Group probability measures whether the same tasks make the cut. Their order can change.'}</p>
 		<ol class="focus">
 			{#each top as r, i (r.id)}
 				<li class="card" style="--d:{i * 90}ms">
-					<span class="medal">{['🥇', '🥈', '🥉'][i] ?? '🎯'}</span>
+					<span class="medal">#{i + 1}</span>
 					<div>
 						<b>{itemById(r.id)?.title}</b>
 						<div class="muted small">
@@ -156,7 +156,7 @@
 		<div class="row">
 			<button class="btn primary" onclick={() => go('fokus')}>{t('Mulai fokus sekarang')}</button>
 			{#if a.next.kind !== 'done' || (!a.budget.remaining && a.certainty < .9)}
-				<button class="btn" onclick={moreQuestions}>{t('Tanya 5 lagi')}</button>
+				<button class="btn" onclick={moreQuestions}>{i18n.locale === 'id' ? 'Bandingkan lagi' : 'Compare again'}</button>
 			{/if}
 			<button class="btn" onclick={() => copy(markdown(), 'Markdown tersalin (siap ditempel ke NOW.md)')}
 				>{t('Salin Markdown')}</button
@@ -166,7 +166,7 @@
 
 		{#if a.certainty < 0.6}
 			<p class="note">
-				{t('Urutan teratas belum mantap ({p}%). Beberapa item masih berdekatan. Tambah 5 pertanyaan, atau terima bahwa keduanya sama-sama layak dan pilih yang lebih ringan dimulai.', { p: Math.round(a.certainty * 100) })}
+				{t('Urutan teratas belum mantap ({p}%). Beberapa item masih berdekatan. Tambah 5 pertanyaan, atau terima bahwa keduanya sama-sama layak dan pilih yang lebih ringan dimulai.', { p: Math.floor(a.certainty * 100) })}
 			</p>
 		{/if}
 

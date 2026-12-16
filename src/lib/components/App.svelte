@@ -52,7 +52,7 @@
 		onToast((msg) => {
 			const id = ++n;
 			toasts.push({ id, msg });
-			setTimeout(() => (toasts = toasts.filter((t) => t.id !== id)), 2200);
+			setTimeout(() => (toasts = toasts.filter((t) => t.id !== id)), 1550);
 		});
 		return () => {
 			window.removeEventListener('beforeinstallprompt', onPrompt);
@@ -77,6 +77,7 @@
 	const stepIndex = $derived(steps.findIndex((s) => s.stage === app.stage));
 
 	function go(stage: Stage) {
+		if (app.stage === 'hasil' || app.stage === 'daftar') toasts = [];
 		app.stage = stage;
 		save();
 		if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'instant' });
@@ -101,7 +102,7 @@
 	</button>
 	<div class="spacer"></div>
 	<button class="water" onclick={water1} title={t('Tambah satu gelas air')}>
-		💧 <span>{water}/8</span><span class="sr-only"> {t('gelas air hari ini, tekan untuk menambah')}</span>
+		<svg aria-hidden="true" width="13" height="16" viewBox="0 0 13 16" shape-rendering="crispEdges"><path fill="#184d91" d="M5 0h3v3h2v3h2v2h1v5h-2v2H9v1H4v-1H2v-2H0V8h1V6h2V3h2z"/><path fill="#5bd4ff" d="M6 3h1v2h2v3h2v5H9v1H4v-1H2V8h2V5h2z"/><path fill="white" d="M3 9h2v3H3z"/></svg> <span>{water}/8</span><span class="sr-only"> {t('gelas air hari ini, tekan untuk menambah')}</span>
 	</button>
 	<div class="xp" title="{app.xp} XP">
 		<span class="lv">Lv {lv.level}</span>
@@ -214,6 +215,7 @@
 		image-rendering: pixelated;
 	}
 	.water {
+		display:flex;align-items:center;gap:.2rem;
 		border: var(--bw2) solid var(--line);
 		background: var(--card);
 		border-radius: 999px;
@@ -350,7 +352,7 @@
 	.xp {position:relative;display:grid;grid-template-columns:auto auto;gap:0 .55rem}
 	.points {color:var(--primary-2)}
 	.bar {grid-column:1/-1;width:100%}
-	.reward {position:absolute;top:calc(100% + 7px);left:50%;transform:translateX(-50%);background:var(--hi);padding:.2rem .6rem;border:2px solid;border-radius:12px;box-shadow:var(--shadow-sm);pointer-events:none}
+	.reward {position:absolute;top:0;left:50%;transform:translateX(-50%);background:var(--hi);padding:.2rem .6rem;border:2px solid;border-radius:12px;box-shadow:var(--shadow-sm);pointer-events:none}
 	.steps {gap:.35rem;padding-top:1rem}
 	.step {min-height:44px}
 	.step.on {background:var(--card);box-shadow:var(--shadow-sm);outline:2px solid var(--line)}

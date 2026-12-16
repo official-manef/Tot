@@ -29,6 +29,7 @@
 </script>
 
 <section class="stack narrow">
+	{#if n !== 2}
 	<div>
 		<h2>{i18n.locale === 'id' ? 'Mau pilih berapa menit?' : 'How long do you have?'}</h2>
 		<p class="muted">{i18n.locale === 'id' ? 'Mulai dari satu menit. Kamu bisa berhenti lebih awal.' : 'Try one minute. You can finish early.'}</p>
@@ -56,11 +57,22 @@
 		</div>
 	</div>
 
-	{#if b}
+	{:else}
+		<h2>{i18n.locale === 'id' ? 'Mana yang kamu dahulukan?' : 'Which comes first?'}</h2>
+	{/if}
+	{#if n === 2}
+		<div class="card est">
+			<Spark size={56} />
+			<div>
+				<b>{i18n.locale === 'id' ? 'Cukup satu pilihan' : 'One choice is enough'}</b>
+				<p class="muted small">{i18n.locale === 'id' ? 'Hasil langsung tersedia. Kamu bisa cek lagi kalau masih ragu.' : 'See results right away. Compare again if you’re unsure.'}</p>
+			</div>
+		</div>
+	{:else if b}
 		<div class="card est">
 			<div class="big"><Spark size={60}/>±{b.planned}</div>
 			<div>
-				<b>{t('pertanyaan dalam {m} menit', { m: Math.round(app.budgetS / 60) })}</b>
+				<b>{i18n.locale === 'en' && app.budgetS === 60 ? 'questions in 1 minute' : t('pertanyaan dalam {m} menit', { m: Math.round(app.budgetS / 60) })}</b>
 				<details class="muted small"><summary>{i18n.locale === 'id' ? 'Rincian estimasi' : 'Estimate details'}</summary>
 					{t('{n} item. Urutan lengkap butuh ±{f} pertanyaan (≈{fm} menit); menentukan {k} teratas cukup ±{q} (≈{qm} menit).', { n, f: b.fullOrderQuestions, fm: minutesFor(b.fullOrderQuestions), k: app.topK, q: b.topKQuestions, qm: minutesFor(b.topKQuestions) })}
 					{t('Estimasi menyesuaikan kecepatanmu menjawab.')}
