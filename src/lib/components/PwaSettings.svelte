@@ -20,6 +20,7 @@
 		catch { permission = null; }
 	}
 	const messages: Record<string,[string,string]> = {
+		unavailable:['Mode offline belum siap. Periksa ruang kosong, izin penyimpanan situs dan koneksi, lalu pilih Perbaiki cache.', 'Offline mode unavailable. Check free space, site storage permissions and your connection, then choose Repair cache.'],
 		current:['TOT sudah versi terbaru.', 'TOT is up to date.'],
 		clean:['Tidak ada cache lama.', 'No old files to remove.'],
 		cleaned:['Cache lama sudah dibersihkan.', 'Old cache cleared.'],
@@ -54,7 +55,7 @@
 			</button>
 		{/if}
 		<div class="cache">
-			<button class="btn small clean" disabled={busy || pwa.pending} onclick={() => inspect('clean')}>{id ? 'Bersihkan cache lama' : 'Clear old cache'}</button>
+			<button class="btn small clean" disabled={busy || pwa.pending || pwa.cached !== true} onclick={() => inspect('clean')}>{id ? 'Bersihkan cache lama' : 'Clear old cache'}</button>
 			{#if pwa.cached !== true}
 				<button class="btn small repair" disabled={busy || pwa.pending || pwa.offline} onclick={() => inspect('repair')}>{id ? 'Perbaiki cache' : 'Repair cache'}</button>
 			{/if}
