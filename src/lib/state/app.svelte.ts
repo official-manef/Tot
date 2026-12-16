@@ -40,6 +40,8 @@ export interface Saved {
 	checkpointsDone: number;
 	askedValues: string[];
 	extra: number;
+	rewardedAnswers?: number;
+	rankingRewarded?: boolean;
 	topK: number;
 	budgetS: number;
 	deferrals: number;
@@ -66,8 +68,8 @@ export function fresh(): Saved {
 		checkpointsDone: 0,
 		askedValues: [],
 		extra: 0,
-		topK: 3,
-		budgetS: 300,
+		topK: 1,
+		budgetS: 60,
 		deferrals: 0,
 		xp: 0,
 		badges: [],

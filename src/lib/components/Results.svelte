@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Spark from './Spark.svelte';
 	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
 	import { flip } from 'svelte/animate';
 	import { tagLabel } from '#lib/content/tags.ts';
@@ -124,16 +125,17 @@
 {:else}
 	<section class="stack">
 		<div class="row">
-			<h2>{t('Fokus sekarang')}</h2>
+			<Spark celebrate size={60}/><h2>{t('Fokus sekarang')}</h2>
 			<span class="spacer"></span>
-			<span class="meter" title={t('Peluang bahwa {k} teratas ini memang benar, berdasarkan jawabanmu', { k: app.topK })}
-				>{t('Yakin')} <b>{Math.round(a.certainty * 100)}%</b></span
-			>
+			{#if a.ranking.length > app.topK}
+				<span class="meter">{i18n.locale === 'id' ? 'Kelompok teratas' : 'Top group'} · {Math.round(a.certainty * 100)}%</span>
+			{/if}
 			<span class="meter" title={t('Jawaban tegas yang sejalan dengan urutan akhir')}
 				>{t('Konsisten')} <b>{Math.round(a.consistency * 100)}%</b></span
 			>
 		</div>
 
+		<p class="muted small">{i18n.locale === 'id' ? 'Angka kelompok mengukur peluang tugas yang sama masuk pilihan teratas. Urutannya bisa berubah.' : 'Group probability measures whether the same tasks make the cut. Their order can change.'}</p>
 		<ol class="focus">
 			{#each top as r, i (r.id)}
 				<li class="card" style="--d:{i * 90}ms">
@@ -141,8 +143,10 @@
 					<div>
 						<b>{itemById(r.id)?.title}</b>
 						<div class="muted small">
-							{itemById(r.id)?.tags.map(tagLabel).join(' · ') || 'tanpa tag'} · {Math.round(r.pTop * 100)}% pasti
-							masuk {app.topK} besar
+							<span>{i18n.locale === 'id' ? 'Rentang peringkat 80%' : '80% rank interval'} · {r.rankLo}–{r.rankHi}</span>
+							{#if a.ranking.length > app.topK}
+								· {Math.round(r.pTop * 100)}% {i18n.locale === 'id' ? 'peluang masuk' : 'chance of reaching'} top {app.topK}
+							{/if}
 						</div>
 					</div>
 				</li>
@@ -151,7 +155,9 @@
 
 		<div class="row">
 			<button class="btn primary" onclick={() => go('fokus')}>{t('Mulai fokus sekarang')}</button>
-			<button class="btn" onclick={moreQuestions}>{t('Tanya 5 lagi')}</button>
+			{#if a.next.kind !== 'done' || (!a.budget.remaining && a.certainty < .9)}
+				<button class="btn" onclick={moreQuestions}>{t('Tanya 5 lagi')}</button>
+			{/if}
 			<button class="btn" onclick={() => copy(markdown(), 'Markdown tersalin (siap ditempel ke NOW.md)')}
 				>{t('Salin Markdown')}</button
 			>
@@ -391,4 +397,8 @@
 	.err {
 		color: var(--bad);
 	}
+
+	.focus li:first-child {background:#fff4c9}
+	@media(max-width:580px){.grid,.focus {grid-template-columns:minmax(0,1fr)}.row .primary {width:100%}}
+
 </style>

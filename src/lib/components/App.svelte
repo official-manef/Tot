@@ -18,14 +18,28 @@
 	let toasts = $state<{ id: number; msg: string }[]>([]);
 	let settingsOpen = $state(false);
 	let n = 0;
+	let reward = $state('');
+	let rewardKey = $state(0);
+	let rewardTimeout: ReturnType<typeof setTimeout>;
+	const activeCount = $derived(app.items.filter(x => x.active).length);
+	function showReward(event: Event) {
+		const { amount, promoted } = (event as CustomEvent<{amount:number; promoted:boolean}>).detail;
+		rewardKey++;
+		reward = promoted ? 'Lv ' + lv.level + ' ★ +' + amount + ' XP' : '+' + amount + ' XP';
+		clearTimeout(rewardTimeout);
+		rewardTimeout = setTimeout(() => reward = '', 1450);
+	}
 
 	type InstallEvent = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: string }> };
 	let installEvent = $state<InstallEvent | null>(null);
 
 	onMount(() => {
 		void initEngine();
+		window.addEventListener('tot:xp', showReward);
 		// Home-screen shortcuts open /app?stage=…
-		const wanted = new URL(location.href).searchParams.get('stage');
+		const query = new URL(location.href).searchParams;
+		if (query.get('start') === 'list' && app.stage === 'mulai' && !app.items.length) app.stage = 'daftar';
+		const wanted = query.get('stage');
 		if (wanted === 'duel' && app.items.filter((x) => x.active).length >= 2) go('duel');
 		else if (wanted === 'fokus' && app.decisions.length) go('fokus');
 		const onPrompt = (e: Event) => {
@@ -33,12 +47,20 @@
 			installEvent = e as InstallEvent;
 		};
 		window.addEventListener('beforeinstallprompt', onPrompt);
-		window.addEventListener('appinstalled', () => (installEvent = null));
+		const installed = () => (installEvent = null);
+		window.addEventListener('appinstalled', installed);
 		onToast((msg) => {
 			const id = ++n;
 			toasts.push({ id, msg });
-			setTimeout(() => (toasts = toasts.filter((t) => t.id !== id)), 2600);
+			setTimeout(() => (toasts = toasts.filter((t) => t.id !== id)), 2200);
 		});
+		return () => {
+			window.removeEventListener('beforeinstallprompt', onPrompt);
+			window.removeEventListener('appinstalled', installed);
+			window.removeEventListener('tot:xp', showReward);
+			clearTimeout(rewardTimeout);
+			onToast(null);
+		};
 	});
 
 	const lv = $derived(level(app.xp));
@@ -57,7 +79,7 @@
 	function go(stage: Stage) {
 		app.stage = stage;
 		save();
-		if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+		if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'instant' });
 	}
 
 	async function install() {
@@ -83,6 +105,8 @@
 	</button>
 	<div class="xp" title="{app.xp} XP">
 		<span class="lv">Lv {lv.level}</span>
+		<span class="points">{app.xp} XP</span>
+		{#key rewardKey}{#if reward}<span class="reward" role="status">{reward}</span>{/if}{/key}
 		<span class="bar"><span style="width:{(lv.into / lv.need) * 100}%"></span></span>
 	</div>
 	{#if installEvent}
@@ -112,12 +136,14 @@
 			<button
 				class="step"
 				class:on={i === stepIndex}
-				class:done={i < stepIndex}
+				class:done={i < stepIndex && (i > 0 || app.onboardingIndex > 0)}
 				aria-current={i === stepIndex ? 'step' : undefined}
 				onclick={() => go(s.stage)}
-				disabled={(s.stage === 'duel' || s.stage === 'waktu') && app.items.filter((x) => x.active).length < 2}
+				aria-label={t(s.label)}
+				disabled={(['duel','waktu'].includes(s.stage) && activeCount < 2) ||
+					(['hasil','fokus'].includes(s.stage) && !app.run && (!activeCount || !app.decisions.length))}
 			>
-				<span class="dot">{i < stepIndex ? '✓' : i + 1}</span><span class="lbl">{t(s.label)}</span>
+				<span class="dot">{i < stepIndex && (i > 0 || app.onboardingIndex > 0) ? '✓' : i + 1}</span><span class="lbl">{t(s.label)}</span>
 			</button>
 		{/each}
 	</nav>
@@ -130,7 +156,7 @@
 		</div>
 	{:else}
 		{#key app.stage}
-			<div in:fly={{ y: 12, duration: 220 }}>
+			<div class="stage">
 				{#if app.stage === 'mulai'}
 					<Welcome {go} />
 				{:else if app.stage === 'kenal'}
@@ -319,4 +345,35 @@
 		font-weight: 600;
 		box-shadow: var(--shadow);
 	}
+
+	.top {justify-content:center;padding:.4rem max(1rem, calc((100vw - 64rem)/2));flex-wrap:wrap;gap:.45rem}
+	.xp {position:relative;display:grid;grid-template-columns:auto auto;gap:0 .55rem}
+	.points {color:var(--primary-2)}
+	.bar {grid-column:1/-1;width:100%}
+	.reward {position:absolute;top:calc(100% + 7px);left:50%;transform:translateX(-50%);background:var(--hi);padding:.2rem .6rem;border:2px solid;border-radius:12px;box-shadow:var(--shadow-sm);pointer-events:none}
+	.steps {gap:.35rem;padding-top:1rem}
+	.step {min-height:44px}
+	.step.on {background:var(--card);box-shadow:var(--shadow-sm);outline:2px solid var(--line)}
+	.step.done .dot {background:#167350}
+	.top button,.top a {min-height:44px;min-width:44px}
+	.toasts {top:auto;bottom:calc(1rem + env(safe-area-inset-bottom));width:max-content;max-width:90vw;text-align:center}
+	.toast {font-family:var(--font);font-size:.95rem}
+	@media(prefers-reduced-motion:no-preference){
+		.reward {animation:pop .3s ease-out}
+		.stage {animation:arrive .18s ease-out}
+	}
+	@keyframes pop {from{transform:translate(-50%,6px) scale(.7)} 60%{transform:translate(-50%,0) scale(1.14)}}
+	@keyframes arrive {from{opacity:.4;transform:translateY(6px)}}
+	@media(max-width:650px){
+		.top {padding:.3rem .45rem;gap:.2rem}
+		.name {display:none}
+		.water,.lang,.top .btn {padding:.1rem .35rem}
+		main {padding:.95rem .85rem 5rem}
+		.steps {gap:0;padding:.55rem .25rem .2rem}
+		.step {flex-direction:column;gap:.18rem;flex:1;padding:.23rem 0;font-size:.72rem;max-width:4.6rem;border-radius:12px}
+		.step .lbl {display:inline}
+		.step:disabled {opacity:.67}
+	}
+	@media(max-width:370px){.points {display:none}.xp {display:flex;flex-direction:column}.bar {width:2.6rem}}
+
 </style>

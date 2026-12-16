@@ -56,3 +56,15 @@ describe('engine (wasm)', () => {
 		expect(() => engine.call('nope')).toThrow('unknown op');
 	});
 });
+
+describe('focus group uncertainty', () => {
+	test('including everyone is certain even with no evidence about order', () => {
+		const pair = items.slice(0, 2);
+		const all = engine.analyze({ items: pair, decisions: [], topK: 2 });
+		const one = engine.analyze({ items: pair, decisions: [], topK: 1 });
+		expect(all.certainty).toBe(1);
+		expect(one.certainty).toBeGreaterThan(0);
+		expect(one.certainty).toBeLessThan(1);
+		expect(one.ranking.reduce((sum, item) => sum + item.pTop, 0)).toBeCloseTo(1);
+	});
+});

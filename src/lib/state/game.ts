@@ -7,7 +7,6 @@ import { t } from '#lib/i18n/i18n.svelte.ts';
 export const XP = {
 	addItem: 3,
 	duel: 10,
-	fastBonus: 2,
 	checkpoint: 20,
 	focus: 50,
 	breakTaken: 10,
@@ -42,12 +41,18 @@ export function level(xp: number): { level: number; into: number; need: number }
 }
 
 let toast: ((msg: string) => void) | null = null;
-export function onToast(fn: (msg: string) => void) {
+export function onToast(fn: ((msg: string) => void) | null) {
 	toast = fn;
 }
 
 export function gain(amount: number) {
+	const before = level(app.xp).level;
 	app.xp += amount;
+	if (typeof window !== 'undefined') {
+		window.dispatchEvent(new CustomEvent('tot:xp', {
+			detail: { amount, promoted: level(app.xp).level > before }
+		}));
+	}
 	save();
 }
 
@@ -62,6 +67,7 @@ export function award(key: string) {
 export function addWater() {
 	const d = dayLog();
 	d.water += 1;
-	gain(XP.water);
+	if (d.water <= 8) gain(XP.water);
+	else save();
 	if (d.water >= 8) award('hidrasi');
 }

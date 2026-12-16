@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import Spark from './Spark.svelte';
+	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
 	import { flip } from 'svelte/animate';
 	import { fly, scale } from 'svelte/transition';
 	import type { Outcome } from '#lib/engine/types.ts';
@@ -16,7 +17,19 @@
 	const cardKey = $derived(card ? JSON.stringify(card) + app.decisions.length : '');
 	const isCheckpoint = $derived(card ? card.kind !== 'duel' && card.kind !== 'done' : false);
 
-	let shownAt = $state(0);
+	let shownAt = 0;
+	let lockedUntil = 0;
+	let pausedAt: number | null = null;
+	const allIncluded = $derived((a?.ranking.length ?? 0) <= app.topK);
+	const english = $derived(i18n.locale === 'en');
+	function visibility() {
+		const now = performance.now();
+		if (document.hidden) pausedAt ??= now;
+		else if (pausedAt !== null) {
+			shownAt += now - pausedAt;
+			pausedAt = null;
+		}
+	}
 	let picked = $state<Outcome | null>(null);
 	let moves = $state<Record<string, number>>({});
 	let prev: Record<string, number> = {};
@@ -30,6 +43,7 @@
 	$effect(() => {
 		void cardKey;
 		shownAt = performance.now();
+		pausedAt = document.hidden ? shownAt : null;
 		picked = null;
 	});
 
@@ -53,26 +67,30 @@
 	});
 
 	function answer(outcome: Outcome) {
-		if (!card || picked || !('a' in card) || !('b' in card)) return;
+		if (performance.now() < lockedUntil || document.hidden || !card || picked || !('a' in card) || !('b' in card)) return;
 		picked = outcome;
+		lockedUntil = performance.now() + 240;
 		const rtMs = Math.round(performance.now() - shownAt);
 		const kind = card.kind === 'duel' ? 'duel' : 'probe';
 		const c = card;
-		setTimeout(() => {
-			app.decisions.push({ a: c.a, b: c.b, outcome, rtMs, kind });
-			if (kind === 'probe') {
-				app.checkpointsDone += 1;
-				gain(XP.checkpoint);
-				if (c.kind === 'cycle') award('pelurus');
-			} else {
-				gain(XP.duel + (rtMs < 4000 ? XP.fastBonus : 0));
-			}
-			if (app.decisions.length === 1) award('pertama');
-			save();
-		}, 260);
+		const previous = app.rewardedAnswers ?? app.decisions.length;
+		app.decisions.push({ a: c.a, b: c.b, outcome, rtMs, kind });
+		if (kind === 'probe') {
+			app.checkpointsDone += 1;
+			if (c.kind === 'cycle') award('pelurus');
+		}
+		if (app.decisions.length > previous) {
+			app.rewardedAnswers = app.decisions.length;
+			gain(kind === 'probe' ? XP.checkpoint : XP.duel);
+		}
+		clarify = null;
+		if (app.decisions.length === 1) award('pertama');
+		save();
 	}
 
+
 	function undo() {
+		app.rewardedAnswers ??= app.decisions.length;
 		const last = app.decisions.pop();
 		if (last?.kind === 'probe') app.checkpointsDone = Math.max(0, app.checkpointsDone - 1);
 		save();
@@ -101,7 +119,10 @@
 	function finish() {
 		award('tuntas');
 		if (a && a.consistency >= 0.9 && app.decisions.length >= 10) award('jujur');
-		gain(XP.finishRanking);
+		if (app.decisions.length && !app.rankingRewarded) {
+			app.rankingRewarded = true;
+			gain(XP.finishRanking);
+		}
 		go('hasil');
 	}
 
@@ -162,7 +183,7 @@
 
 	function onkey(e: KeyboardEvent) {
 		if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
-		if (!card) return;
+		if (performance.now() < lockedUntil || !card || e.repeat || e.ctrlKey || e.metaKey || e.altKey || clarify || document.querySelector('dialog[open]')) return;
 		if (card.kind === 'duel' || card.kind === 'recheck' || card.kind === 'cycle') {
 			if (e.key === 'ArrowLeft') answer('a');
 			else if (e.key === 'ArrowRight') answer('b');
@@ -171,10 +192,11 @@
 		if (e.key === 'z' || e.key === 'Backspace') undo();
 	}
 
-	const progress = $derived(a ? Math.min(1, a.budget.asked / Math.max(1, a.budget.planned)) : 0);
+	const progress = $derived(card?.kind === 'done' ? 1 : a ? Math.min(1, a.budget.asked / Math.max(1, a.budget.planned)) : 0);
 </script>
 
 <svelte:window onkeydown={onkey} />
+<svelte:document onvisibilitychange={visibility} />
 
 {#if !a || !card}
 	<p class="muted">{t('Memuat mesin hitung…')}</p>
@@ -182,9 +204,8 @@
 	<div class="layout">
 		<section class="arena">
 			<div class="meta row">
-				<span class="pill">{t('Pertanyaan')} {a.budget.asked + 1}</span>
-				<span class="pill">{t('Yakin')} {Math.round(a.certainty * 100)}%</span>
-				<span class="pill">{t('Konsisten')} {Math.round(a.consistency * 100)}%</span>
+				<span class="pill">{english ? 'Choices' : 'Pilihan'} · {a.budget.asked}</span>
+				{#if card.kind === 'duel'}<span class="muted small">{english ? 'Next check' : 'Cek berikut'} · {5 - a.budget.asked % 5}</span>{/if}
 				<span class="spacer"></span>
 				<button class="btn ghost small" onclick={undo} disabled={!app.decisions.length}>{t('↶ Batal')}</button>
 			</div>
@@ -196,21 +217,26 @@
 			</div>
 
 			{#key cardKey}
-				<div in:fly={{ y: 16, duration: 220 }}>
+				<div class="round">
 					{#if card.kind === 'done'}
 						<div class="card done" in:scale>
-							<div class="trophy">🏆</div>
+							<div class="trophy"><Spark celebrate size={102}/></div>
 							<h2>{t('Selesai.')}</h2>
-							<p>{t(card.reason)}</p>
+							<p>{allIncluded && a.ranking.length >= 2 ? (english ? 'All tasks fit your selection. Review their order.' : 'Semua tugas masuk pilihanmu. Cek lagi urutannya.') : t(card.reason)}</p>
 							<div class="row center">
 								<button class="btn primary" onclick={finish}>{t('Lihat hasil')}</button>
-								<button class="btn" onclick={more}>{t('Tanya 5 lagi')}</button>
+								{#if !a.budget.remaining && a.certainty < .9}
+									<button class="btn" onclick={more}>{t('Tanya 5 lagi')}</button>
+								{:else}
+									<button class="btn" onclick={() => go('waktu')}>{t('Waktu')}</button>
+								{/if}
 							</div>
 						</div>
 					{:else}
 						{#if isCheckpoint}
 							<div class="checkpoint">
 								<div class="cp-head">
+									<Spark celebrate size={52}/>
 									<span class="badge">{t('Jeda verifikasi')} #{app.checkpointsDone + 1}</span>
 									<span class="muted small">+{XP.checkpoint} XP</span>
 								</div>
@@ -230,8 +256,8 @@
 								{/if}
 							</div>
 						{:else}
-							<p class="ask">{t('Mana yang lebih penting')} <b>{t('sekarang')}</b>?</p>
-							<p class="muted small center-t">{t(card.reason)}</p>
+							<div class="prompt"><Spark size={56}/><p class="ask">{t('Mana yang lebih penting')} <b>{t('sekarang')}</b>?</p></div>
+							
 						{/if}
 
 						{#if card.kind === 'duel' || card.kind === 'recheck' || card.kind === 'cycle'}
@@ -318,6 +344,13 @@
 
 		<aside class="live" aria-label={t('Urutan sementara')}>
 			<h3>{t('Urutan sementara')}</h3>
+			{#if card.kind === 'duel'}<p class="muted small">{t(card.reason)}</p>{/if}
+			{#if a.budget.asked > 0}
+				<p class="muted small">
+					{#if !allIncluded}{english ? 'Top group' : 'Kelompok teratas'} {Math.round(a.certainty * 100)}% · {/if}
+					{t('Konsisten')} {Math.round(a.consistency * 100)}%
+				</p>
+			{/if}
 			<ol>
 				{#each a.ranking as r (r.id)}
 					<li animate:flip={{ duration: 450 }} class:top={r.rank <= app.topK}>
@@ -337,7 +370,7 @@
 			<p class="muted small">
 				{t('{r} pertanyaan tersisa dari rencana ±{m} menit.', { r: a.budget.remaining, m: Math.round(app.budgetS / 60) })}
 			</p>
-			{#if app.decisions.length >= 3}
+			{#if app.decisions.length >= 3 && card.kind !== 'done'}
 				<button class="btn small" onclick={finish}>{t('Cukup, lihat hasil')}</button>
 			{/if}
 		</aside>
@@ -626,4 +659,30 @@
 			display: none;
 		}
 	}
+
+	.trophy,.prompt {display:flex;align-items:center;justify-content:center;gap:.75rem}
+	.prompt .ask {font-size:1.35rem;font-weight:600;line-height:1.15}
+	.track {margin:.25rem 0 .85rem;height:.8rem}
+	.track span {background:#22bc8b}
+	.side {grid-template-rows:1fr auto;min-width:0}
+	.pick {overflow-wrap:anywhere;min-width:0;box-shadow:0 5px var(--line), inset 0 -6px #ddd5f7}
+	.pick .t {font-size:clamp(1.18rem,2.4vw,1.5rem);line-height:1.2}
+	.vs {font-size:1rem;color:var(--fg);background:var(--hi);padding:.3rem;border-radius:50%;border:2px solid}
+	.clar {min-height:44px}
+	.cp-head {gap:.5rem}
+	@media(max-width:560px){
+		.pair {gap:.16rem;margin:.55rem 0}
+		.pick {width:100%;min-height:5.9rem;padding:.85rem}
+		.meta {gap:.25rem}
+		.meta .small {font-size:.78rem}
+		.ask {text-align:left}
+		.vs {display:none}
+		.checkpoint {padding:.75rem}
+		.quote {font-size:.95rem}
+	}
+	@media (prefers-reduced-motion:no-preference) {
+		.round {animation:deal .18s ease-out}
+	}
+	@keyframes deal {from{transform:translateY(6px);opacity:.45}}
+
 </style>

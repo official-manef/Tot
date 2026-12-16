@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import Spark from './Spark.svelte';
+	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
 	import { flip } from 'svelte/animate';
 	import { fly } from 'svelte/transition';
 	import { TAGS, tagLabel } from '#lib/content/tags.ts';
@@ -9,6 +10,7 @@
 	let { go }: { go: (s: Stage) => void } = $props();
 
 	let draft = $state('');
+	let rejected = $state(false);
 	let bulk = $state('');
 	let showBulk = $state(false);
 	let open = $state<string | null>(null);
@@ -40,8 +42,10 @@
 
 	function submit(e: SubmitEvent) {
 		e.preventDefault();
+		const before = app.items.length;
 		add(draft);
-		draft = '';
+		rejected = before === app.items.length;
+		if (!rejected) draft = '';
 	}
 
 	function addBulk() {
@@ -75,6 +79,13 @@
 	function remove(id: string) {
 		app.items = app.items.filter((i) => i.id !== id);
 		app.decisions = app.decisions.filter((d) => d.a !== id && d.b !== id);
+		if (!app.decisions.length) {
+			app.rankingRewarded = false;
+			app.rewardedAnswers = 0;
+			app.checkpointsDone = 0;
+			app.extra = 0;
+			app.askedValues = [];
+		}
 		save();
 	}
 
@@ -133,13 +144,14 @@
 </script>
 
 <section class="stack">
-	<div>
-		<h2>{t('Apa saja yang sedang berebut perhatianmu?')}</h2>
-		<p class="muted">
-			{t('Tulis singkat, satu per baris. Ketuk item untuk memberi tag (opsional, tapi membuat cek nilai lebih tajam).')}
-		</p>
+	<div class="mission card">
+		{#key active.length >= 2}<Spark size={68} celebrate={active.length >= 2}/>{/key}
+		<div aria-live="polite">
+			<h2>{i18n.locale === 'id' ? ['Tulis dua tugas','Satu lagi!','Siap memilih!'][Math.min(2,active.length)] : ['List two tasks','One more!','Ready to choose!'][Math.min(2,active.length)]}</h2>
+			<p class="muted">{active.length < 2 ? (i18n.locale === 'id' ? 'Apa yang ingin kamu kerjakan hari ini?' : 'What do you want to work on today?') : (i18n.locale === 'id' ? 'Ketuk tugas untuk menambah tag, atau langsung lanjut.' : 'Tap a task for tags, or continue.')}</p>
+			<div class="slots" aria-hidden="true"><span class:filled={active.length > 0}></span><span class:filled={active.length > 1}></span></div>
+		</div>
 	</div>
-
 	<form class="row add" onsubmit={submit}>
 		<input
 			type="text"
@@ -150,6 +162,7 @@
 		/>
 		<button class="btn primary" disabled={!draft.trim()}>{t('Tambah')}</button>
 	</form>
+	{#if rejected}<p class="err" role="alert">{i18n.locale === 'id' ? 'Tugas sudah ada atau daftar penuh.' : 'Task already listed or list full.'}</p>{/if}
 	<div class="row">
 		<button class="btn small" onclick={() => (showBulk = !showBulk)}>{t('Tempel banyak / impor daftar')}</button>
 		{#if app.items.length === 0}
@@ -235,13 +248,9 @@
 		{/each}
 	</ul>
 
-	<div class="row">
-		<span class="muted small"
-			>{active.length < 2 ? t('Butuh minimal 2 item.') : t('Siap. Berikutnya: tentukan berapa lama kamu mau menjawab.')}</span
-		>
-		<span class="spacer"></span>
-		<button class="btn primary" disabled={active.length < 2} onclick={() => go('waktu')}>{t('Lanjut')}</button>
-	</div>
+	{#if active.length >= 2}
+		<div class="dock"><button class="btn primary" onclick={() => go('waktu')}>{t('Lanjut')} →</button></div>
+	{/if}
 </section>
 
 <style>
@@ -293,4 +302,16 @@
 	.err {
 		color: var(--bad);
 	}
+
+	section {max-width:42rem;margin:auto}
+	.mission {display:flex;align-items:center;gap:1rem;background:#fff9e6}
+	.mission p {margin:0}
+	.slots {display:flex;gap:.3rem;margin-top:.55rem}
+	.slots span {height:8px;width:3rem;background:#e4dcf2;border-radius:6px}
+	.slots .filled {background:#168c67}
+	.dock {position:sticky;bottom:0;padding:.75rem 0 calc(.75rem + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--sky3) 70%)}
+	.dock button {width:100%}
+	.add input {min-width:0}
+	@media(max-width:420px){.mission {padding:.8rem;gap:.65rem}.row {gap:.5rem}.add .btn {padding-inline:.75rem}}
+
 </style>
