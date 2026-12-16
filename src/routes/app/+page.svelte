@@ -4,7 +4,7 @@
 </script>
 
 <svelte:head>
-	<title>{t('Pilih Prioritas')}</title>
+	<title>TOT · {t('Pilih Prioritas')}</title>
 	<meta name="robots" content="noindex" />
 	<link rel="canonical" href="/" />
 </svelte:head>

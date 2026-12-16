@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Sheet from './Sheet.svelte';
+	import PwaNotice from './PwaNotice.svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	const phone = new MediaQuery('(max-width: 960px)');
 	let drawer = $state<'steps'|'tools'|'progress'|null>(null);
@@ -134,8 +135,14 @@
 		const query = new URL(location.href).searchParams;
 		if (app.stage === 'mulai' && !app.items.length && (query.get('start') === 'list' || query.get('source') === 'pwa')) app.stage = 'daftar';
 		const wanted = query.get('stage');
-		if (wanted === 'duel' && app.items.filter((x) => x.active).length >= 2) go('duel');
-		else if (wanted === 'fokus' && app.decisions.length) go('fokus');
+		if (wanted === 'daftar') go('daftar');
+		else if (wanted === 'duel') go(activeCount >= 2 ? 'duel' : 'daftar');
+		else if (wanted === 'fokus') go(app.run || app.decisions.length ? 'fokus' : 'daftar');
+		if (wanted) {
+			const url = new URL(location.href);
+			url.searchParams.delete('stage');
+			history.replaceState(history.state, '', url);
+		}
 		const onPrompt = (e: Event) => {
 			e.preventDefault();
 			installEvent = e as InstallEvent;
@@ -292,6 +299,7 @@
 		{/key}
 	{/if}
 </main>
+<PwaNotice />
 {#if holding}
 	<div class="gesture-guide" role="status">
 		<span>↑ Menu</span><span>← {id?'Lainnya':'More'} · {id?'Progres':'Progress'} →</span><span>↓ {id?'Progres':'Progress'}</span>

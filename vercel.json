@@ -1,4 +1,8 @@
 {
 	"$schema": "https://openapi.vercel.sh/vercel.json",
-	"buildCommand": "node scripts/vercel-build.mjs"
+	"buildCommand": "node scripts/vercel-build.mjs",
+	"headers": [
+		{ "source": "/service-worker.js", "headers": [{ "key": "Cache-Control", "value": "no-cache, must-revalidate" }] },
+		{ "source": "/_app/env.js", "headers": [{ "key": "Cache-Control", "value": "no-cache, must-revalidate" }] }
+	]
 }

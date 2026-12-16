@@ -6,6 +6,7 @@ export default defineConfig({
 	plugins: [
 		sveltekit({
 			adapter: deploymentAdapter(),
+			serviceWorker: { register: true, options: { updateViaCache: 'none' } },
 			// Strict CSP: no third-party scripts; only Convex for data. Hashes/nonces are added by SvelteKit.
 			csp: {
 				mode: 'auto',
