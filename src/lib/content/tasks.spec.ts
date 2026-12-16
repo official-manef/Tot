@@ -20,3 +20,24 @@ test('reject invalid schedules, malformed data and too many tasks', () => {
 	expect(()=>parseTasks('A\n'.repeat(61),[])).toThrow();
 	expect(taskPrompt(false,['kerja'])).toContain('lewati');
 });
+
+test('Dot reply with 19 tasks preserves notes and a daily routine through copy wrappers', () => {
+	const items=Array.from({length:19},(_,i)=>({
+		title:'Contoh '+i+' · A–B',tags:['kerja'],
+		...(i<16?{note:'Periksa besok. '.repeat(10).trim()}:{}),
+		...(i===14?{routine:{every:1,unit:'day'}}:{})
+	}));
+	const raw=JSON.stringify({items});
+	for(const text of [raw, '\u200b'+raw+'\u200b', 'Daftarmu\n```json\n'+raw+'\n```\nSelesai.', 'Hasil\n'+raw+'\nSelesai.', JSON.stringify(raw),raw.replace(/"/g,'”')]){
+		expect(parseTasks(text,['kerja'])).toEqual(items);
+	}
+});
+test('distinguish backups, malformed JSON and indexed errors',()=>{
+	expect(()=>parseTasks('{"version":2,"items":[],"decisions":[]}',[])).toThrow('backup');
+	expect(()=>parseTasks('{"ranking":[]}',[])).toThrow('ranking');
+	expect(()=>parseTasks('{"items":[',[])).toThrow('json');
+	expect(()=>parseTasks('["valid",{"title":"x","routine":{"unit":"day","every":0}}]',[])).toThrow('routine:2');
+	expect(()=>parseTasks('x'.repeat(256001),[])).toThrow('size');
+	expect(parseTasks('{"tasks":["Test"]}',[])).toEqual([{title:'Test',tags:[]}]);
+	expect(taskPrompt(false,[])).toContain('konteks percakapan');
+});
