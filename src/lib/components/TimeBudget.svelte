@@ -31,7 +31,7 @@
 <section class="stack narrow">
 	{#if n !== 2}
 	<div>
-		<h2>{i18n.locale === 'id' ? 'Mau pilih berapa menit?' : 'How long do you have?'}</h2>
+		<h2>{i18n.locale === 'id' ? 'Berapa menit untuk memilih?' : 'How long do you have?'}</h2>
 		<p class="muted">{i18n.locale === 'id' ? 'Mulai dari satu menit. Kamu bisa berhenti lebih awal.' : 'Try one minute. You can finish early.'}</p>
 	</div>
 	<div class="chips big" role="radiogroup" aria-label={t('Menit')}>
@@ -123,5 +123,12 @@
 	.big .chip {flex:1; padding:.4rem; min-width:4.4rem}
 	.verdict {font-size:.9rem}
 	@media(max-width:430px){.row {gap:.5rem}.btn {padding-inline:.65rem}.est {padding:.8rem;gap:.65rem}}
+
+
+	@media(max-width:560px) {
+		.chips {display:grid; grid-template-columns:repeat(2,minmax(0,1fr))}
+		.chips.big {grid-template-columns:repeat(3,minmax(0,1fr))}
+		.chips.big .chip {min-width:0}
+	}
 
 </style>

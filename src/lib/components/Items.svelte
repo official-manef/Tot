@@ -13,6 +13,7 @@
 	let rejected = $state(false);
 	let bulk = $state('');
 	let showBulk = $state(false);
+	let importError = $state(false);
 	let open = $state<string | null>(null);
 	let busy = $state<string | null>(null);
 	let aiError = $state('');
@@ -48,24 +49,36 @@
 		if (!rejected) draft = '';
 	}
 
-	function addBulk() {
-		bulk
-			.split(/\r?\n/)
-			.map((l) => l.replace(/^[-*\d.)\s]+/, ''))
-			.forEach((l) => add(l));
-		bulk = '';
-		showBulk = false;
-	}
-
 	function importList() {
+		const raw = bulk.trim();
+		importError = false;
+		if (!raw) return;
+		const rows: { title: string; tags: string[] }[] = [];
 		try {
-			const j = JSON.parse(bulk);
-			const list = Array.isArray(j) ? j : j.items;
-			for (const it of list ?? []) add(String(it.title ?? it), Array.isArray(it.tags) ? it.tags : []);
+			if (raw.startsWith('[') || raw.startsWith('{')) {
+				const parsed = JSON.parse(raw);
+				const list = Array.isArray(parsed) ? parsed : parsed?.items;
+				if (!Array.isArray(list) || !list.length) throw Error();
+				for (const entry of list) {
+					const title = typeof entry === 'string' ? entry : entry?.title;
+					if (typeof title !== 'string' || !title.trim()) throw Error();
+					const tags = TAGS.filter(tag => Array.isArray(entry?.tags) && entry.tags.includes(tag.key)).map(tag => tag.key);
+					rows.push({ title, tags });
+				}
+			} else {
+				for (const line of raw.split(/\r?\n/)) {
+					const title = line.trim().replace(/^(?:[-*•]|\d+[.)])\s+/, '');
+					if (title) rows.push({ title, tags: [] });
+				}
+			}
+			if (!rows.length || rows.length + app.items.length > MAX) throw Error();
+			const before = app.items.length;
+			for (const row of rows) add(row.title, row.tags);
+			if (before === app.items.length) throw Error();
 			bulk = '';
 			showBulk = false;
 		} catch {
-			addBulk();
+			importError = true;
 		}
 	}
 
@@ -77,6 +90,7 @@
 	}
 
 	function remove(id: string) {
+		if (app.run?.itemId === id) return;
 		app.items = app.items.filter((i) => i.id !== id);
 		app.decisions = app.decisions.filter((d) => d.a !== id && d.b !== id);
 		if (!app.decisions.length) {
@@ -105,6 +119,10 @@
 
 	function acceptSplit() {
 		if (!splitFor) return;
+		if (app.items.length + splitFor.parts.length > MAX) {
+			aiError = i18n.locale === 'id' ? 'Hasil pemecahan melebihi batas 60 tugas.' : 'This split exceeds the 60-task limit.';
+			return;
+		}
 		const it = app.items.find((i) => i.id === splitFor!.id);
 		if (it) {
 			it.active = false;
@@ -156,7 +174,8 @@
 		<input
 			type="text"
 			bind:value={draft}
-			placeholder={t('mis. Selesaikan laporan bulanan')}
+			oninput={() => rejected = false}
+			placeholder={i18n.locale === 'id' ? 'Mis. Kirim laporan' : 'E.g. Send report'}
 			aria-label={t('Item baru')}
 			maxlength="120"
 		/>
@@ -175,14 +194,20 @@
 		<div class="card stack" transition:fly={{ y: -8 }}>
 			<label class="field"
 				>{t('Satu item per baris, atau JSON daftar dari orang lain')}
-				<textarea bind:value={bulk} placeholder={t('Item satu') + '\n' + t('Item dua')}></textarea>
+				<textarea oninput={() => importError = false} bind:value={bulk} placeholder={t('Item satu') + '\n' + t('Item dua')}></textarea>
 			</label>
-			<div class="row"><button class="btn primary small" onclick={importList}>{t('Masukkan')}</button></div>
+			{#if importError}
+				<p class="err" role="alert">{i18n.locale === 'id' ? 'Periksa format, tugas duplikat, dan batas 60 tugas. Teks tetap tersimpan di kolom ini.' : 'Check the format, duplicates and 60-task limit. Your text is still in this field.'}</p>
+			{/if}
+			<div class="row"><button class="btn primary small" disabled={!bulk.trim()} onclick={importList}>{t('Masukkan')}</button></div>
 		</div>
 	{/if}
 
 	{#if aiError}<p class="err" role="alert">AI: {aiError}</p>{/if}
 
+	{#if active.length >= 2}
+		<div class="dock"><button class="btn primary" onclick={() => go('waktu')}>{t('Lanjut')} →</button></div>
+	{/if}
 	<ul class="list">
 		{#each app.items as it (it.id)}
 			<li class="item" class:off={!it.active} animate:flip={{ duration: 220 }} in:fly={{ y: 10 }}>
@@ -195,18 +220,28 @@
 						{it.title}
 						{#if !it.active}<span class="muted small">{t('(ditunda/dipecah)')}</span>{/if}
 					</button>
-					<div class="tags small">{it.tags.map(tagLabel).join(' · ')}</div>
+					<button type="button" class="btn ghost small remove" disabled={app.run?.itemId === it.id}
+						aria-label={t('Hapus {x}', { x: it.title })} onclick={() => remove(it.id)}>✕</button>
+					{#if it.tags.length}
+						<div class="tags small">
+							{#each it.tags as tag}<span>{tagLabel(tag)}</span>{/each}
+						</div>
+					{/if}
+					{#if app.run?.itemId === it.id}
+						<span class="hint small">{i18n.locale === 'id' ? 'Sedang dipakai di sesi fokus' : 'In use in the focus session'}</span>
+					{/if}
+					<div class="tools">
 					{#if it.active}
 						{#if aiReady(ai)}
 							<button class="btn ghost small" disabled={busy === it.id} onclick={() => doGrill(it.id)}
 								>{t('Tanya aku')}</button
 							>
-							<button class="btn ghost small" disabled={busy === it.id} onclick={() => doSplit(it.id)}>{t('Pecah')}</button>
+							<button class="btn ghost small" disabled={busy === it.id || app.run?.itemId === it.id} onclick={() => doSplit(it.id)}>{t('Pecah')}</button>
 						{/if}
 					{:else}
 						<button class="btn ghost small" onclick={() => ((it.active = true), save())}>{t('Aktifkan')}</button>
 					{/if}
-					<button class="btn ghost small" aria-label={t('Hapus {x}', { x: it.title })} onclick={() => remove(it.id)}>✕</button>
+					</div>
 				</div>
 				{#if open === it.id}
 					<div class="chips" transition:fly={{ y: -6, duration: 150 }}>
@@ -248,7 +283,7 @@
 		{/each}
 	</ul>
 
-	{#if active.length >= 2}
+	{#if active.length >= 2 && app.items.length > 5}
 		<div class="dock"><button class="btn primary" onclick={() => go('waktu')}>{t('Lanjut')} →</button></div>
 	{/if}
 </section>
@@ -276,24 +311,32 @@
 	.item.off {
 		opacity: 0.55;
 	}
+
 	.head {
-		display: flex;
-		align-items: center;
-		gap: 0.25rem;
-		flex-wrap: wrap;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 44px;
+		align-items: start;
+		column-gap: .5rem;
 	}
 	.title {
-		flex: 1;
 		text-align: left;
 		background: none;
 		border: 0;
 		font-weight: 600;
+		font-size: 1.05rem;
 		min-height: var(--touch);
-		padding: 0 0.25rem;
+		min-width: 0;
+		padding: .45rem .25rem;
+		line-height: 1.35;
+		overflow-wrap: anywhere;
 	}
-	.tags {
-		color: var(--muted-fg);
-	}
+	.title[aria-expanded='true'] {color:var(--primary-2)}
+	.remove {width:44px;height:44px;padding:0}
+	.tags, .hint, .tools {grid-column:1/-1;min-width:0}
+	.tags, .tools {display:flex;flex-wrap:wrap;gap:.3rem .55rem}
+	.tools:empty {display:none}
+	.tags {color:var(--muted-fg);padding:0 .25rem .35rem}
+	.tags span {max-width:100%;line-height:1.45}
 	.grill {
 		background: var(--primary-soft);
 		border-radius: 0.7rem;
@@ -309,7 +352,8 @@
 	.slots {display:flex;gap:.3rem;margin-top:.55rem}
 	.slots span {height:8px;width:3rem;background:#e4dcf2;border-radius:6px}
 	.slots .filled {background:#168c67}
-	.dock {position:sticky;bottom:0;padding:.75rem 0 calc(.75rem + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--sky3) 70%)}
+	.dock {padding-bottom:.15rem}
+	.list, .item {grid-template-columns:minmax(0,1fr)}
 	.dock button {width:100%}
 	.add input {min-width:0}
 	@media(max-width:420px){.mission {padding:.8rem;gap:.65rem}.row {gap:.5rem}.add .btn {padding-inline:.75rem}}
