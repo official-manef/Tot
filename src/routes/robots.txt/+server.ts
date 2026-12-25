@@ -14,7 +14,7 @@ export function GET() {
 		'',
 		'# AI answer engines: public pages and llms.txt are welcome.',
 		...['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot', 'PerplexityBot', 'Google-Extended', 'Applebot-Extended'].flatMap(
-			(bot) => [`User-agent: ${bot}`, 'Allow: /', 'Disallow: /auth/', 'Disallow: /api/', '']
+			(bot) => [`User-agent: ${bot}`, 'Allow: /', 'Disallow: /auth/', 'Disallow: /api/', 'Disallow: /app', '']
 		),
 		`Sitemap: ${base}/sitemap.xml`,
 		''
