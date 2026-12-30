@@ -8,8 +8,8 @@
 	import { onMount } from 'svelte';
 	import * as env from '$app/env/public';
 	import { setupAuth, setupConvex, useConvexClient } from 'convex-svelte';
-	import { cloud, pullOrPush, refreshStatus, schedulePush } from '#lib/state/cloud.svelte.ts';
-	import { onSaved } from '#lib/state/app.svelte.ts';
+	import { cloud, pullOrPush, refreshStatus, schedulePush, watchAccount } from '#lib/state/cloud.svelte.ts';
+	import { onSaved, selectStorage } from '#lib/state/app.svelte.ts';
 	import { i18n } from '#lib/i18n/i18n.svelte.ts';
 	import { browser } from '$app/env';
 	import type { LayoutProps } from './$types';
@@ -24,11 +24,14 @@
 	// svelte-ignore state_referenced_locally
 	if (browser && data?.locale) i18n.locale = data.locale;
 	const convexUrl = env.PUBLIC_CONVEX_URL;
-	cloud.enabled = Boolean(convexUrl && auth.enabled);
-	cloud.signedIn = Boolean(session);
-	cloud.email = session?.email ?? null;
+	if (browser) {
+		selectStorage(session?.scope ?? null);
+		cloud.enabled = Boolean(convexUrl && auth.enabled);
+		cloud.signedIn = Boolean(session?.scope);
+		cloud.email = session?.email ?? null;
+	}
 
-	if (convexUrl && session) {
+	if (browser && convexUrl && session?.scope) {
 		setupConvex(convexUrl);
 		setupAuth(() => ({
 			isLoading: false,
@@ -39,7 +42,7 @@
 					const response = await fetch('/auth/token', {
 						method: 'POST',
 						headers: { 'content-type': 'application/json' },
-						body: JSON.stringify({ forceRefreshToken }),
+						body: JSON.stringify({ forceRefreshToken, scope: session.scope }),
 						signal: AbortSignal.timeout(15_000)
 					});
 					if (!response.ok) return null;
@@ -56,10 +59,13 @@
 	}
 
 	onMount(() => {
-		if (!cloud.client || !cloud.signedIn) return;
-		onSaved(schedulePush);
-		void pullOrPush();
-		void refreshStatus();
+		if (!session?.scope) return;
+		if (cloud.client) {
+			onSaved(schedulePush);
+			void pullOrPush();
+			void refreshStatus();
+		}
+		return watchAccount(session.scope);
 	});
 </script>
 

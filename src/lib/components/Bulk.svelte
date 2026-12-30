@@ -3,7 +3,7 @@
 	import Sheet from './Sheet.svelte';
 	import { i18n } from '#lib/i18n/i18n.svelte.ts';
 	import { TAGS } from '#lib/content/tags.ts';
-	import { looksLikeTasks, parseTasks, taskPrompt, explainImport, TASK_LIMIT, IMPORT_LIMIT, type TaskDraft } from '#lib/content/tasks.ts';
+	import { looksLikeTasks, parseTasks, taskPrompt, explainImport, taskKey, TASK_LIMIT, IMPORT_LIMIT, type TaskDraft } from '#lib/content/tasks.ts';
 	import { app } from '#lib/state/app.svelte.ts';
 
 	let { initial='', close, add }: {initial?:string; close:()=>void; add:(rows:TaskDraft[])=>void}=$props();
@@ -21,7 +21,6 @@
 	let heading=$state<HTMLParagraphElement>();
 	const count=$derived(choices.filter(c=>c.selected).length);
 	const remaining=$derived(Math.max(0,TASK_LIMIT-app.items.length));
-	const norm=(s:string)=>s.trim().replace(/\s+/g,' ').toLowerCase();
 	onMount(()=>{if(initial){raw=initial;preview()}});
 	async function copy(){
 		try {await navigator.clipboard.writeText(prompt);copied=true;fallback=false}
@@ -39,9 +38,9 @@
 		error='';
 		try {
 			const rows=parseTasks(raw,keys);
-			const seen=new Set(app.items.filter(i=>i.active).map(i=>norm(i.title)));
+			const seen=new Set(app.items.filter(i=>i.active).map(i=>taskKey(i.title)));
 			const unique=rows.filter(row=>{
-				const key=norm(row.title);
+				const key=taskKey(row.title);
 				if(seen.has(key))return false;
 				seen.add(key);
 				return true;

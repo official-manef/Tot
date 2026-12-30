@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { looksLikeTasks } from '#lib/content/tasks.ts';
+	import { tick } from 'svelte';
+	import { mergeInput } from '#lib/content/results.ts';
+	import { looksLikeTasks, explainImport } from '#lib/content/tasks.ts';
 	import More from './More.svelte';
 	import Spark from './Spark.svelte';
 	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
@@ -17,7 +19,8 @@
 	let mergeText = $state('');
 	let merged = $state<MergeResult | null>(null);
 	let mergeErr = $state('');
-	let mergeTitles = $state<Record<string, string>>({});
+	let mergeTitles = $state.raw(new Map<string, string>());
+	let outcome = $state<HTMLParagraphElement>();
 
 	function markdown(): string {
 		if (!a) return '';
@@ -78,42 +81,27 @@
 		setTimeout(() => (copied = ''), 2500);
 	}
 
-	function doMerge() {
-		if(looksLikeTasks(mergeText) && !/"ranking"\s*:/.test(mergeText)){openImport(mergeText);return}
+	async function doMerge() {
+		if (looksLikeTasks(mergeText) && !/"ranking"\s*:/.test(mergeText)) {
+			openImport(mergeText);
+			return;
+		}
 		mergeErr = '';
 		merged = null;
 		if (!rt.engine || !a) return;
 		try {
-			const chunks = mergeText
-				.split(/\n(?=\s*\{)/)
-				.map((s) => s.trim())
-				.filter(Boolean);
-			const titles: Record<string, string> = {};
-			const norm = (t: string) => t.toLowerCase().replace(/\s+/g, ' ').trim();
-			const mine = a.ranking.map((r) => {
-				const t = itemById(r.id)?.title ?? r.id;
-				titles[norm(t)] = t;
-				return norm(t);
-			});
-			const lists = [mine];
-			for (const c of chunks) {
-				const j = JSON.parse(c);
-				const list: { title?: string }[] = j.ranking ?? [];
-				if (!list.length) throw new Error('Tidak ada "ranking" di salah satu JSON.');
-				lists.push(
-					list.map((x) => {
-						const t = String(x.title ?? '');
-						titles[norm(t)] ??= t;
-						return norm(t);
-					})
-				);
-			}
-			if (lists.length < 2) throw new Error('Tempel minimal satu hasil orang lain.');
+			const mine = a.ranking.map(r => itemById(r.id)?.title ?? r.id);
+			const { lists, titles } = mergeInput(mine, mergeText);
 			merged = rt.engine.merge(lists);
 			mergeTitles = titles;
 		} catch (e) {
-			mergeErr = e instanceof Error ? e.message : String(e);
+			const en = i18n.locale === 'en';
+			mergeErr = e instanceof Error && e.message === 'size' ? explainImport('size', en)
+				: en ? 'Paste complete results with unique task names, one JSON block per person.'
+					: 'Tempel hasil lengkap dengan nama tugas yang berbeda, satu blok JSON per orang.';
 		}
+		await tick();
+		outcome?.scrollIntoView({ block: 'nearest' });
 	}
 
 	function moreQuestions() {
@@ -240,17 +228,17 @@
 				{t('Kirim daftar ke orang lain supaya mereka menilai item yang sama di perangkatnya. Lalu tempel hasil mereka di sini untuk digabung (skor Borda + tingkat kesepakatan Kendall W).')}
 			</p>
 			<div class="row">
-				<button class="btn small" onclick={() => copy(listJson(), 'Daftar tersalin')}>{t('Salin daftar (JSON)')}</button>
-				<button class="btn small" onclick={() => copy(resultJson(), 'Hasil tersalin')}>{t('Salin hasilku (JSON)')}</button>
+				<button class="btn small" onclick={() => copy(listJson(), i18n.locale === 'id' ? 'Daftar tersalin' : 'List copied')}>{t('Salin daftar (JSON)')}</button>
+				<button class="btn small" onclick={() => copy(resultJson(), i18n.locale === 'id' ? 'Hasil tersalin' : 'Results copied')}>{t('Salin hasilku (JSON)')}</button>
 			</div>
 			<label class="field"
 				>{t('Tempel hasil orang lain (boleh beberapa JSON berurutan)')}
-				<textarea bind:value={mergeText}></textarea>
+				<textarea bind:value={mergeText} oninput={() => { merged = null; mergeErr = ''; }}></textarea>
 			</label>
 			<div class="row"><button class="btn small" onclick={doMerge} disabled={!mergeText.trim()}>{t('Gabungkan')}</button></div>
-			{#if mergeErr}<p class="err small" role="alert">{mergeErr}</p>{/if}
+			{#if mergeErr}<p bind:this={outcome} class="err small" role="alert">{mergeErr}</p>{/if}
 			{#if merged}
-				<p>
+				<p bind:this={outcome} role="status">
 					<b>{t('Kesepakatan:')}</b>
 					{merged.kendallW === null
 						? t('belum bisa dihitung (item bersama kurang)')
@@ -259,7 +247,7 @@
 				<ol>
 					{#each merged.items as m (m.id)}
 						<li>
-							{mergeTitles[m.id] ?? m.id} — skor {Math.round(m.score)} · {m.voters} orang{m.spread > 0.3
+							{mergeTitles.get(m.id) ?? m.id} — {t('skor')} {Math.round(m.score)} · {m.voters} {i18n.locale === 'id' ? 'orang' : m.voters === 1 ? 'voter' : 'voters'}{m.spread > 0.3
 								? ' · ' + t('pendapat terbelah')
 								: ''}
 						</li>

@@ -1,5 +1,17 @@
 import { expect, test } from 'vitest';
-import { parseTasks, taskPrompt } from './tasks.ts';
+import { hasDuplicateTask, parseTasks, taskPrompt } from './tasks.ts';
+
+test('editing or splitting cannot create ambiguous names in a shared ranking', () => {
+	const items = [
+		{ id: 'a', title: 'Read book', active: true },
+		{ id: 'b', title: 'Write draft', active: true },
+		{ id: 'c', title: 'Walk', active: false }
+	];
+	expect(hasDuplicateTask(items, [' READ   book '], 'b')).toBe(true);
+	expect(hasDuplicateTask(items, ['Plan trip', 'plan\tTRIP'], 'b')).toBe(true);
+	expect(hasDuplicateTask(items, ['Read book', 'Walk'], 'a')).toBe(false);
+	expect(hasDuplicateTask(items, ['Outline', 'Write draft'], 'a')).toBe(true);
+});
 
 test('plain text preserves meaningful initial numbers', () => {
 	expect(parseTasks('2026 Roadmap\n2. Send report', []).map(item=>item.title)).toEqual(['2026 Roadmap', 'Send report']);

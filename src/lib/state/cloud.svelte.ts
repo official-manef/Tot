@@ -3,7 +3,7 @@
 
 import type { ConvexClient } from 'convex/browser';
 import { api } from '../../convex/_generated/api';
-import { app, fresh, persistSnapshot, type Saved } from './app.svelte.ts';
+import { app, fresh, hasAccountStorage, persistSnapshot, type Saved } from './app.svelte.ts';
 
 export interface AiStatus {
 	defaultReady: boolean;
@@ -45,7 +45,7 @@ export async function refreshStatus() {
 let revision = 0;
 export async function pullOrPush() {
 	const started = revision;
-	if (!cloud.client || !cloud.signedIn) return;
+	if (!cloud.client || !cloud.signedIn || !hasAccountStorage()) return;
 	cloud.sync = 'syncing';
 	try {
 		const remote = await cloud.client.query(api.sync.get, {});
@@ -54,7 +54,7 @@ export async function pullOrPush() {
 			const parsed = JSON.parse(remote.data) as Saved;
 			Object.assign(app, { ...fresh(), ...parsed, updatedAt: remote.updatedAt });
 			persistSnapshot();
-		} else {
+		} else if (app.updatedAt !== undefined) {
 			return await push();
 		}
 		cloud.sync = 'ok';
@@ -67,7 +67,7 @@ export async function pullOrPush() {
 
 let timer: ReturnType<typeof setTimeout> | null = null;
 export function schedulePush() {
-	if (!cloud.client || !cloud.signedIn) return;
+	if (!cloud.client || !cloud.signedIn || !hasAccountStorage()) return;
 	revision++;
 	cloud.sync = 'syncing';
 	if (timer) clearTimeout(timer);
@@ -76,7 +76,7 @@ export function schedulePush() {
 
 async function push() {
 	const started = revision;
-	if (!cloud.client || !cloud.signedIn) return;
+	if (!cloud.client || !cloud.signedIn || !hasAccountStorage()) return;
 	try {
 		const snap = $state.snapshot(app);
 		const res = await cloud.client.mutation(api.sync.put, {
@@ -129,7 +129,41 @@ export async function removeKey() {
 	await refreshStatus();
 }
 
+let channel: BroadcastChannel | undefined;
+
+function leaveAccount() {
+	revision++;
+	if (timer) clearTimeout(timer);
+	cloud.signedIn = false;
+	location.replace('/');
+}
+
+// Only signed-in tabs participate. Leave guest tabs and their drafts alone.
+export function watchAccount(scope: string) {
+	if (typeof BroadcastChannel === 'undefined') return;
+	channel = new BroadcastChannel('pilih-prioritas:account');
+	channel.onmessage = (event) => {
+		if (event.data !== scope) leaveAccount();
+	};
+	channel.postMessage(scope);
+	return () => {
+		channel?.close();
+		channel = undefined;
+	};
+}
+
 export async function signOut() {
-	await fetch('/auth/logout', { method: 'POST', redirect: 'manual' });
-	location.href = '/';
+	try {
+		const response = await fetch('/auth/logout', {
+			method: 'POST',
+			headers: { accept: 'application/json' },
+			redirect: 'error'
+		});
+		if (response.status !== 204) return false;
+	} catch {
+		return false;
+	}
+	channel?.postMessage(null);
+	leaveAccount();
+	return true;
 }

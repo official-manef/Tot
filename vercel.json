@@ -1,6 +1,7 @@
 {
 	"$schema": "https://openapi.vercel.sh/vercel.json",
 	"buildCommand": "node scripts/vercel-build.mjs",
+	"git": { "deploymentEnabled": { "codex/mf12-mobile-decisions": false } },
 	"headers": [
 		{ "source": "/service-worker.js", "headers": [{ "key": "Cache-Control", "value": "no-cache, must-revalidate" }] },
 		{ "source": "/_app/env.js", "headers": [{ "key": "Cache-Control", "value": "no-cache, must-revalidate" }] }

@@ -7,6 +7,7 @@
 	import { scale } from 'svelte/transition';
 	import type { Outcome } from '#lib/engine/types.ts';
 	import { tagLabel } from '#lib/content/tags.ts';
+	import { hasDuplicateTask } from '#lib/content/tasks.ts';
 	import { pickQuote, type Tone } from '#lib/content/quotes.ts';
 	import { ai, app, itemById, save, uid, type Stage } from '#lib/state/app.svelte.ts';
 	import { analyze, rt, toneFor } from '#lib/state/runtime.svelte.ts';
@@ -21,11 +22,13 @@
 
 	let shownAt = 0;
 	let lockedUntil = 0;
-	let reviewPair = $state(false);
 	const pairOnly = $derived(a?.ranking.length === 2);
-	const reviewing = $derived(pairOnly && reviewPair && card?.kind === 'duel');
+	const last = $derived(app.decisions.at(-1));
+	const reviewing = $derived(pairOnly && app.pendingPair && card?.kind === 'duel' && last &&
+		((last.a === card.a && last.b === card.b) || (last.b === card.a && last.a === card.b)));
 	function compareAgain() {
-		reviewPair = false;
+		app.pendingPair = false;
+		save();
 		shownAt = performance.now();
 		lockedUntil = shownAt + 240;
 	}
@@ -84,7 +87,7 @@
 	function answer(outcome: Outcome) {
 		if (document.querySelector('dialog[open]') || reviewing || performance.now() < lockedUntil || document.hidden || !card || picked || !('a' in card) || !('b' in card)) return;
 		picked = outcome;
-		reviewPair = pairOnly;
+		app.pendingPair = pairOnly;
 		lockedUntil = performance.now() + 240;
 		const rtMs = Math.round(performance.now() - shownAt);
 		const kind = card.kind === 'duel' ? 'duel' : 'probe';
@@ -108,7 +111,7 @@
 
 
 	function undo() {
-		reviewPair = false;
+		app.pendingPair = false;
 		app.rewardedAnswers ??= app.decisions.length;
 		const last = app.decisions.pop();
 		if (last?.kind === 'probe') app.checkpointsDone = Math.max(0, app.checkpointsDone - 1);
@@ -133,6 +136,7 @@
 
 	function finish() {
 		if (reviewing && performance.now() < lockedUntil) return;
+		app.pendingPair = false;
 		award('tuntas');
 		if (a && a.consistency >= 0.9 && app.decisions.length >= 10) award('jujur');
 		if (app.decisions.length && !app.rankingRewarded) {
@@ -163,6 +167,10 @@
 	function rename(id: string) {
 		const it = itemById(id);
 		const t = renameText.trim().slice(0, 120);
+		if (hasDuplicateTask(app.items, [t], id)) {
+			aiErr = english ? 'Already listed' : 'Nama tugas sudah ada';
+			return;
+		}
 		if (it && t) it.title = t;
 		clarify = null;
 		save();
@@ -172,6 +180,10 @@
 		const it = itemById(id);
 		const ps = parts.map((p) => p.trim().slice(0, 120)).filter(Boolean);
 		if (!it || ps.length < 2 || app.run?.itemId === id) return;
+		if (hasDuplicateTask(app.items, ps, id)) {
+			aiErr = english ? 'Give each task a unique name.' : 'Gunakan nama yang berbeda untuk setiap tugas.';
+			return;
+		}
 		if (app.items.length + ps.length > 60) {
 			aiErr = english ? 'This split exceeds the 60-task limit.' : 'Hasil pemecahan melebihi batas 60 tugas.';
 			return;
@@ -207,14 +219,18 @@
 	}
 
 	function onkey(e: KeyboardEvent) {
-		if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
-		if (performance.now() < lockedUntil || !card || e.repeat || e.ctrlKey || e.metaKey || e.altKey || clarify || document.querySelector('dialog[open]')) return;
-		if (card.kind === 'duel' || card.kind === 'recheck' || card.kind === 'cycle') {
+		if (e.target instanceof Element && e.target.closest('input,textarea,select,[contenteditable]')) return;
+		if (performance.now() < lockedUntil || !card || e.repeat || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || clarify || document.querySelector('dialog[open]')) return;
+		if ((e.key === 'z' || e.key === 'Backspace') && app.decisions.length) {
+			e.preventDefault();
+			undo();
+		} else if (!reviewing && (card.kind === 'duel' || card.kind === 'recheck' || card.kind === 'cycle')) {
 			if (e.key === 'ArrowLeft') answer('a');
 			else if (e.key === 'ArrowRight') answer('b');
 			else if (e.key === 'ArrowDown' || e.key === '=') answer('tie');
+			else return;
+			e.preventDefault();
 		}
-		if (e.key === 'z' || e.key === 'Backspace') undo();
 	}
 
 	const progress = $derived(reviewing || card?.kind === 'done' ? 1 : a ? Math.min(1, a.budget.asked / Math.max(1, a.budget.planned)) : 0);

@@ -16,6 +16,7 @@
 	let backup = $state('');
 	let msg = $state('');
 	let confirmReset = $state(false);
+	let logoutFailed = $state(false);
 	let provider = $state('openai');
 	let model = $state('');
 	let key = $state('');
@@ -92,16 +93,24 @@
 		<PwaSettings dirty={Boolean(busy || key || model || backup)} />
 		<section class="stack">
 			<h3>{t('Akun')}</h3>
-			{#if !cloud.enabled}
+			{#if !cloud.enabled && !cloud.signedIn}
 				<p class="muted small">{t('Login belum diaktifkan di server ini. Semua data tetap tersimpan di perangkat ini.')}</p>
 			{:else if cloud.signedIn}
 				<div class="row">
 					<span>{t('Masuk sebagai')} <b>{cloud.email ?? t('akun Google')}</b></span>
 					<span class="spacer"></span>
-					<button class="btn small" onclick={signOut}>{t('Keluar')}</button>
+					<button class="btn small" onclick={async () => { logoutFailed = !(await signOut()); }}>{t('Keluar')}</button>
 				</div>
+				{#if logoutFailed}
+					<p role="alert">{i18n.locale === 'id' ? 'Gagal keluar. Periksa koneksi, lalu coba lagi.' : 'Sign-out failed. Check your connection and try again.'}</p>
+				{/if}
+				<p class="muted small">{i18n.locale === 'id'
+					? 'Data tamu dan data lama tersimpan terpisah. Untuk memindahkannya, keluar, ekspor cadangan, lalu masuk dan pulihkan. Pemulihan mengganti data akun.'
+					: 'Guest and older device data stay separate. To move them, sign out, export a backup, then sign in and restore it. Restoring replaces account data.'}</p>
 				<p class="muted small" role="status">
-					{t('Sinkron:')} {cloud.sync === 'ok'
+					{t('Sinkron:')} {!cloud.enabled
+						? (i18n.locale === 'id' ? 'nonaktif' : 'disabled')
+						: cloud.sync === 'ok'
 						? t('tersimpan di akunmu')
 						: cloud.sync === 'syncing'
 							? t('menyinkron…')
@@ -110,12 +119,12 @@
 								: t('belum')}
 				</p>
 			{:else}
-				<p class="muted small">{t('Masuk untuk menyinkron data antar perangkat dan memakai AI.')}</p>
+				<p class="muted small">{i18n.locale === 'id' ? 'Masuk untuk membuka data akun dan memakai AI. Data tamu tidak diunggah otomatis.' : 'Sign in to access your account data and AI. Guest data stays on this device.'}</p>
 				<a class="btn primary small" href="/auth/login" data-sveltekit-reload>{t('Masuk dengan Google')}</a>
 			{/if}
 		</section>
 
-		{#if cloud.signedIn}
+		{#if cloud.signedIn && cloud.client}
 			<section class="stack">
 				<h3>{t('AI')}</h3>
 				<div class="chips" role="radiogroup" aria-label={t('Sumber AI')}>

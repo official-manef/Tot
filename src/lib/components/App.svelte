@@ -73,7 +73,7 @@
 				root.style.setProperty('--tot-y',y+'px');
 				root.style.setProperty('--tot-bottom',Math.max(0,innerHeight-h-y)+'px');
 				const current=document.activeElement;
-				if(resized && h<innerHeight && current instanceof HTMLElement && current.matches('textarea,input,select')){
+				if(resized && current instanceof HTMLElement && current.matches('textarea,input,select') && (h<innerHeight || current.closest('dialog[open]'))){
 					const bounds=current.getBoundingClientRect();
 					if(bounds.bottom>y+h-12 || bounds.top<y+52) current.scrollIntoView({block:'center',behavior:'instant'});
 				}
@@ -99,7 +99,7 @@
 	import { i18n, setLocale, t } from '#lib/i18n/i18n.svelte.ts';
 	import { onMount } from 'svelte';
 	import { fade, fly } from 'svelte/transition';
-	import { app, dayLog, save, uid, type Stage } from '#lib/state/app.svelte.ts';
+	import { app, dayLog, persistSnapshot, save, uid, type Stage } from '#lib/state/app.svelte.ts';
 	import { initEngine, rt } from '#lib/state/runtime.svelte.ts';
 	import { level, onToast, addWater } from '#lib/state/game.ts';
 	import { cloud } from '#lib/state/cloud.svelte.ts';
@@ -143,10 +143,13 @@
 		const query = new URL(location.href).searchParams;
 		if (app.stage === 'mulai' && !app.items.length && (query.get('start') === 'list' || query.get('source') === 'pwa')) app.stage = 'daftar';
 		const wanted = query.get('stage');
-		if (wanted === 'daftar') go('daftar');
-		else if (wanted === 'duel') go(activeCount >= 2 ? 'duel' : 'daftar');
-		else if (wanted === 'fokus') go(app.run || app.decisions.length ? 'fokus' : 'daftar');
+		// Opening a shortcut must not mark a fresh account snapshot as newer
+		// than the remote data that is still being fetched.
+		if (wanted === 'daftar') app.stage = 'daftar';
+		else if (wanted === 'duel') app.stage = activeCount >= 2 ? 'duel' : 'daftar';
+		else if (wanted === 'fokus') app.stage = app.run || app.decisions.length ? 'fokus' : 'daftar';
 		if (wanted) {
+			if (!cloud.signedIn || app.updatedAt !== undefined) persistSnapshot();
 			const url = new URL(location.href);
 			url.searchParams.delete('stage');
 			history.replaceState(history.state, '', url);
@@ -262,7 +265,7 @@
 	>
 	{#if cloud.enabled && !cloud.signedIn}
 		<a class="btn small" href="/auth/login" data-sveltekit-reload>{t('Masuk')}</a>
-	{:else if cloud.signedIn}
+	{:else if cloud.enabled && cloud.signedIn}
 		<span class="sync" title={cloud.sync === 'error' ? cloud.syncError : t('Sinkron akun')}
 			>{cloud.sync === 'error' ? '⚠️' : cloud.sync === 'syncing' ? '⟳' : '☁️'}<span class="sr-only"
 				>Status sinkron: {cloud.sync}</span
@@ -609,7 +612,7 @@
 		.steps .step .dot {flex:none}
 		.steps .step:disabled {opacity:.65}
 		.toasts {bottom:calc(74px + env(safe-area-inset-bottom))}
-		.shell:has(:global(input:focus)) .rail {display:none}
+		.shell:has(:global(input:focus)):not(:has(:global(dialog[open]))) .rail {display:none}
 	}
 	@media(max-height:465px) and (max-width:960px){
 		.top {min-height:40px;padding-block:calc(3px + env(safe-area-inset-top)) 3px}

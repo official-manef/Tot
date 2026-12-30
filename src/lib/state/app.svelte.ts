@@ -1,5 +1,4 @@
-// App state with Svelte 5 runes. Everything except AI keys is saved in this browser's
-// localStorage (local-first; nothing leaves the device unless the user exports it).
+// Guest and legacy snapshots stay local. Only a signed-in account's own snapshot syncs.
 
 import type { Decision, Item, Profile, ValueChoice } from '#lib/engine/types.ts';
 import { DEFAULT_PROFILE } from '#lib/content/onboarding.ts';
@@ -42,6 +41,7 @@ export interface Saved {
 	extra: number;
 	rewardedAnswers?: number;
 	rankingRewarded?: boolean;
+	pendingPair?: boolean;
 	topK: number;
 	budgetS: number;
 	deferrals: number;
@@ -55,6 +55,7 @@ export interface Saved {
 }
 
 const KEY = 'pilih-prioritas:v2';
+let storageKey = KEY;
 
 export function fresh(): Saved {
 	return {
@@ -68,6 +69,9 @@ export function fresh(): Saved {
 		checkpointsDone: 0,
 		askedValues: [],
 		extra: 0,
+		rewardedAnswers: undefined,
+		rankingRewarded: false,
+		pendingPair: false,
 		topK: 1,
 		budgetS: 60,
 		deferrals: 0,
@@ -83,7 +87,7 @@ export function fresh(): Saved {
 function load(): Saved {
 	try {
 		if (typeof localStorage === 'undefined') return fresh();
-		const raw = localStorage.getItem(KEY);
+		const raw = localStorage.getItem(storageKey);
 		if (!raw) return fresh();
 		const parsed = JSON.parse(raw) as Partial<Saved>;
 		if (parsed.version !== 2) return fresh();
@@ -93,7 +97,20 @@ function load(): Saved {
 	}
 }
 
-export const app = $state<Saved>(load());
+export const app = $state<Saved>(fresh());
+
+// The root layout selects a namespace before mounting the app. Auth changes
+// reload the page. Never infer ownership from a legacy snapshot or a backup.
+export function selectStorage(scope: string | null) {
+	storageKey = scope ? KEY + ':' + scope : KEY;
+	for (const field of Object.keys(app)) Reflect.deleteProperty(app, field);
+	Object.assign(app, load());
+}
+
+export function hasAccountStorage() {
+	return storageKey !== KEY;
+}
+
 export const storage = $state({ failed: false });
 
 /** Which AI source the user picked: the shared default model or their own stored key. */
@@ -107,7 +124,7 @@ export function onSaved(fn: () => void) {
 export function persistSnapshot() {
 	if (typeof window === 'undefined') return;
 	try {
-		localStorage.setItem(KEY, JSON.stringify($state.snapshot(app)));
+		localStorage.setItem(storageKey, JSON.stringify($state.snapshot(app)));
 		storage.failed = false;
 	} catch {
 		storage.failed = true;
