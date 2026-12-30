@@ -9,8 +9,8 @@
 		"node": "^22.24.0 || ^24.24.0"
 	},
 	"overrides": {
-		"tar": "^8.0.2",
-		"minimatch": "11.0.13"
+		"tar": "8.2.3",
+		"minimatch": "11.0.31"
 	},
 	"imports": {
 		"#lib/*": "./src/lib/*"
