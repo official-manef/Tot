@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { mergeInput } from '#lib/content/results.ts';
-	import { looksLikeTasks, explainImport } from '#lib/content/tasks.ts';
+	import { looksLikeTasks, explainImport, exceedsPasteLimit } from '#lib/content/tasks.ts';
 	import More from './More.svelte';
 	import Spark from './Spark.svelte';
 	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
@@ -79,6 +79,16 @@
 			copied = t('Gagal menyalin. Pilih teks lalu salin manual.');
 		}
 		setTimeout(() => (copied = ''), 2500);
+	}
+
+	async function pasteResults(event: ClipboardEvent & { currentTarget: HTMLTextAreaElement }) {
+		const text = event.clipboardData?.getData('text/plain');
+		if (!text || !exceedsPasteLimit(event.currentTarget, text)) return;
+		event.preventDefault();
+		merged = null;
+		mergeErr = explainImport('size', i18n.locale === 'en');
+		await tick();
+		outcome?.scrollIntoView({ block: 'nearest' });
 	}
 
 	async function doMerge() {
@@ -233,7 +243,7 @@
 			</div>
 			<label class="field"
 				>{t('Tempel hasil orang lain (boleh beberapa JSON berurutan)')}
-				<textarea bind:value={mergeText} oninput={() => { merged = null; mergeErr = ''; }}></textarea>
+				<textarea bind:value={mergeText} onpaste={pasteResults} oninput={() => { merged = null; mergeErr = ''; }}></textarea>
 			</label>
 			<div class="row"><button class="btn small" onclick={doMerge} disabled={!mergeText.trim()}>{t('Gabungkan')}</button></div>
 			{#if mergeErr}<p bind:this={outcome} class="err small" role="alert">{mergeErr}</p>{/if}

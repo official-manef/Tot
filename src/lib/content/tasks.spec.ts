@@ -1,5 +1,15 @@
 import { expect, test } from 'vitest';
-import { hasDuplicateTask, parseTasks, taskPrompt } from './tasks.ts';
+import { exceedsPasteLimit, IMPORT_LIMIT, hasDuplicateTask, parseTasks, taskPrompt } from './tasks.ts';
+
+test('paste size accounts for selected text and never truncates the draft', () => {
+	const field = { value: 'abcd', selectionStart: 1, selectionEnd: 3 };
+	expect(exceedsPasteLimit(field, 'x'.repeat(IMPORT_LIMIT - 2))).toBe(false);
+	expect(exceedsPasteLimit(field, 'x'.repeat(IMPORT_LIMIT - 1))).toBe(true);
+	const all = { ...field, selectionStart: 0, selectionEnd: 4 };
+	expect(exceedsPasteLimit(all, 'x'.repeat(IMPORT_LIMIT))).toBe(false);
+	expect(exceedsPasteLimit(all, 'x'.repeat(IMPORT_LIMIT + 1))).toBe(true);
+	expect(field.value).toBe('abcd');
+});
 
 test('editing or splitting cannot create ambiguous names in a shared ranking', () => {
 	const items = [

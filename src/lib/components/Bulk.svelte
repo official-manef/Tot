@@ -3,7 +3,7 @@
 	import Sheet from './Sheet.svelte';
 	import { i18n } from '#lib/i18n/i18n.svelte.ts';
 	import { TAGS } from '#lib/content/tags.ts';
-	import { looksLikeTasks, parseTasks, taskPrompt, explainImport, taskKey, TASK_LIMIT, IMPORT_LIMIT, type TaskDraft } from '#lib/content/tasks.ts';
+	import { looksLikeTasks, parseTasks, taskPrompt, explainImport, exceedsPasteLimit, taskKey, TASK_LIMIT, IMPORT_LIMIT, type TaskDraft } from '#lib/content/tasks.ts';
 	import { app } from '#lib/state/app.svelte.ts';
 
 	let { initial='', close, add }: {initial?:string; close:()=>void; add:(rows:TaskDraft[])=>void}=$props();
@@ -21,14 +21,23 @@
 	let heading=$state<HTMLParagraphElement>();
 	const count=$derived(choices.filter(c=>c.selected).length);
 	const remaining=$derived(Math.max(0,TASK_LIMIT-app.items.length));
-	onMount(()=>{if(initial){raw=initial;preview()}});
+	onMount(() => {
+		if (initial.length > IMPORT_LIMIT) error = 'size';
+		else if (initial) { raw = initial; preview(); }
+	});
 	async function copy(){
 		try {await navigator.clipboard.writeText(prompt);copied=true;fallback=false}
 		catch {fallback=true}
 	}
-	function pasted(e:ClipboardEvent){
+	function pasted(e: ClipboardEvent & { currentTarget: HTMLTextAreaElement }) {
 		const text=e.clipboardData?.getData('text/plain');
-		if (!text || (!looksLikeTasks(text) && !text.trimStart().startsWith('{'))) return;
+		if (!text) return;
+		if (exceedsPasteLimit(e.currentTarget, text)) {
+			e.preventDefault();
+			error = 'size';
+			return;
+		}
+		if (!looksLikeTasks(text) && !text.trimStart().startsWith('{')) return;
 		if (raw && input && input.selectionEnd-input.selectionStart!==raw.length) return;
 		e.preventDefault();
 		raw=text;
