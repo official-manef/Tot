@@ -49,7 +49,7 @@ Deploy fungsi Convex: otomatis di build Vercel Production saat `CONVEX_DEPLOY_KE
 
 ## Target Cloudflare Workers (opsional, terpisah dari produksi Vercel)
 
-Produksi tetap di Vercel. Default `DEPLOY_TARGET` adalah `vercel`. Cloudflare hanya opt-in:
+Deploy otomatis Git Vercel (termasuk `main` dan branch MF-12) dinonaktifkan lewat `vercel.json` (`git.deploymentEnabled`) agar merge ke `main` tidak memicu redeploy Vercel lama atau `convex deploy -y` tanpa izin; deployment live Vercel saat ini (`tot.manef.dev` pada `72f25e0f`) tetap utuh sebagai rollback. Default `DEPLOY_TARGET` tetap `vercel`, sementara Cloudflare opt-in:
 
 ```sh
 DEPLOY_TARGET=cloudflare bun run build
