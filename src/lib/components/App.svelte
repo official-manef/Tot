@@ -102,7 +102,7 @@
 	import { app, dayLog, persistSnapshot, save, uid, type Stage } from '#lib/state/app.svelte.ts';
 	import { initEngine, rt } from '#lib/state/runtime.svelte.ts';
 	import { level, onToast, addWater } from '#lib/state/game.ts';
-	import { cloud } from '#lib/state/cloud.svelte.ts';
+	import { cloud, recheckSession } from '#lib/state/cloud.svelte.ts';
 	import Welcome from './Welcome.svelte';
 	import Onboarding from './Onboarding.svelte';
 	import Items from './Items.svelte';
@@ -228,9 +228,34 @@
 		dayLog();
 		addWater();
 	}
+
+	let maskEl: HTMLDialogElement | undefined = $state();
+	const masked = $derived(cloud.signedIn && cloud.masked);
+	$effect(() => {
+		if (!masked) return;
+		const onKey = (e: KeyboardEvent) => {
+			if (e.key === 'Escape') {
+				e.preventDefault();
+				e.stopPropagation();
+			}
+		};
+		window.addEventListener('keydown', onKey, true);
+		queueMicrotask(() => {
+			try {
+				if (maskEl && !maskEl.open) maskEl.showModal();
+			} catch {
+				// Avoid WPT inert-with-modal-dialog-003 blocking Retry if top-layer stacking throws:
+				// close underlying sheet modals without unmounting their Svelte state/drafts, and show the mask open.
+				for (const sheet of document.querySelectorAll<HTMLDialogElement>('dialog.sheet[open]')) sheet.close();
+				if (maskEl && !maskEl.open) maskEl.show();
+			}
+			maskEl?.querySelector('button')?.focus();
+		});
+		return () => window.removeEventListener('keydown', onKey, true);
+	});
 </script>
 
-<div class="shell">
+<div class="shell" inert={masked} aria-hidden={masked ? 'true' : undefined}>
 <header class="top">
 	{#if phone.current}
 		<div class="caption"><img src="/favicon.svg" alt="" width="22" height="22"/>{labels[stepIndex] ?? t('Pilih Prioritas')}</div>
@@ -372,18 +397,39 @@
 {/if}
 </div>
 
- {#if incoming!==null}
-	<Bulk initial={incoming} close={()=>incoming=null} add={accept}/>
-{/if}
-{#if settingsOpen}
-	<Settings {openImport} close={() => (settingsOpen = false)} />
-{/if}
+<div class="overlays" inert={masked} aria-hidden={masked ? 'true' : undefined}>
+	{#if incoming!==null}
+		<Bulk initial={incoming} close={()=>incoming=null} add={accept}/>
+	{/if}
+	{#if settingsOpen}
+		<Settings {openImport} close={() => (settingsOpen = false)} />
+	{/if}
+</div>
 
 <div class="toasts" aria-live="polite">
 	{#each toasts as t (t.id)}
 		<div class="toast" in:fly={{ y: 20 }} out:fade>{t.msg}</div>
 	{/each}
 </div>
+
+{#if masked}
+	<dialog
+		class="session-mask"
+		role="alertdialog"
+		aria-modal="true"
+		aria-labelledby="session-mask-title"
+		bind:this={maskEl}
+		oncancel={(e) => e.preventDefault()}
+	>
+		<div class="card">
+			<h2 id="session-mask-title">{id ? 'Sesi tidak bisa diverifikasi' : 'Session could not be verified'}</h2>
+			<p>{id
+				? 'Draf di layar ini tetap ada. Coba lagi untuk memeriksa sesi tanpa menutup editor.'
+				: 'Drafts on this screen are preserved. Retry to recheck the session without closing the editor.'}</p>
+			<button class="btn primary" disabled={cloud.recheck === 'checking'} onclick={() => void recheckSession({ force: true })}>{cloud.recheck === 'checking' ? (id ? 'Memeriksa…' : 'Checking…') : (id ? 'Coba lagi' : 'Retry')}</button>
+		</div>
+	</dialog>
+{/if}
 
 <style>
 	.top {
@@ -645,5 +691,32 @@
 		background:var(--line);color:#fff;white-space:nowrap;font-weight:600
 	}
 	.gesture-guide span:first-child {color:var(--hi)}
+	.overlays {
+		display: contents;
+	}
+	.session-mask {
+		position: fixed;
+		inset: 0;
+		z-index: 90;
+		width: 100%;
+		max-width: none;
+		height: 100%;
+		max-height: none;
+		margin: 0;
+		padding: 1.25rem;
+		border: 0;
+		background: var(--bg);
+		display: grid;
+		place-items: center;
+	}
+	.session-mask::backdrop {
+		background: var(--bg);
+	}
+	.session-mask .card {
+		width: min(28rem, 100%);
+		background: var(--card);
+		border: var(--bw) solid var(--line);
+		box-shadow: var(--shadow);
+	}
  
 </style>

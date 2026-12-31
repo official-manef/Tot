@@ -8,8 +8,8 @@
 	import { onMount } from 'svelte';
 	import * as env from '$app/env/public';
 	import { setupAuth, setupConvex, useConvexClient } from 'convex-svelte';
-	import { cloud, pullOrPush, refreshStatus, schedulePush, watchAccount } from '#lib/state/cloud.svelte.ts';
-	import { onSaved, selectStorage } from '#lib/state/app.svelte.ts';
+	import { cloud, exitStaleSession, pullOrPush, refreshStatus, schedulePush, setAccountScope, watchAccount } from '#lib/state/cloud.svelte.ts';
+	import { onSaved, selectStorage, watchGuestReset } from '#lib/state/app.svelte.ts';
 	import { i18n } from '#lib/i18n/i18n.svelte.ts';
 	import { browser } from '$app/env';
 	import type { LayoutProps } from './$types';
@@ -26,6 +26,7 @@
 	const convexUrl = env.PUBLIC_CONVEX_URL;
 	if (browser) {
 		selectStorage(session?.scope ?? null);
+		setAccountScope(session?.scope ?? null, session?.expiresAt ?? null);
 		cloud.enabled = Boolean(convexUrl && auth.enabled);
 		cloud.signedIn = Boolean(session?.scope);
 		cloud.email = session?.email ?? null;
@@ -47,9 +48,18 @@
 					});
 					if (!response.ok) return null;
 					const result: unknown = await response.json();
-					return result && typeof result === 'object' && 'idToken' in result && typeof result.idToken === 'string'
-						? result.idToken
-						: null;
+					if (result && typeof result === 'object' && 'idToken' in result && typeof result.idToken === 'string')
+						return result.idToken;
+					if (
+						result &&
+						typeof result === 'object' &&
+						'idToken' in result &&
+						result.idToken === null &&
+						(typeof navigator === 'undefined' || navigator.onLine)
+					) {
+						exitStaleSession();
+					}
+					return null;
 				} catch {
 					return null;
 				}
@@ -59,13 +69,13 @@
 	}
 
 	onMount(() => {
-		if (!session?.scope) return;
+		if (!session?.scope) return watchGuestReset();
 		if (cloud.client) {
 			onSaved(schedulePush);
 			void pullOrPush();
 			void refreshStatus();
 		}
-		return watchAccount(session.scope);
+		return watchAccount(session.scope, session.expiresAt);
 	});
 </script>
 

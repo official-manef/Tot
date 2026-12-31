@@ -227,6 +227,23 @@ const UI: Record<string, string> = {
 	'Masuk sebagai': 'Signed in as',
 	'akun Google': 'Google account',
 	Keluar: 'Sign out',
+	'Salinan lokal akun ini disimpan sebagai teks biasa di browser ini, terpisah dari data tamu dan akun lain. Keluar tidak menghapusnya kecuali kamu mencentang kotak di bawah. Siapa pun yang memakai profil browser yang sama bisa membacanya. Hanya cookie sesi dan kunci BYOK di server yang dienkripsi; cadangan lokal tidak dienkripsi.':
+		'This account\'s local copy is stored as plaintext in this browser, separate from guest data and other accounts. Signing out does not delete it unless you opt in with the checkbox below. Anyone using the same browser profile can read it. Only the session cookie and server BYOK keys are encrypted; the local backup is not.',
+	'Hapus data akun ini dari perangkat setelah keluar': 'Delete this account\'s data from this device after sign-out',
+	'Hanya data akun yang sedang masuk. Data tamu dan akun lain tetap ada.':
+		'Only the signed-in account\'s data. Guest data and other accounts stay.',
+	'Sinkron belum selesai. Data akun tetap di perangkat ini.': 'Sync is not finished. Account data stays on this device.',
+	'Sinkron nonaktif — menghapus salinan lokal menghapus satu-satunya salinan di perangkat ini.':
+		'Sync is disabled — deleting this local copy removes the only copy on this device.',
+	'Sesi tidak bisa diverifikasi. Ekspor dibatalkan.': 'Session could not be verified. Export cancelled.',
+	'Pemulihan dibatalkan karena tab lain baru saja mengatur ulang data atau penyimpanan gagal.':
+		'Restore was cancelled because another tab just reset the data or storage failed.',
+	'Data tamu tetap di perangkat ini sebagai teks biasa. Masuk tidak mengunggahnya otomatis. Profil browser yang sama bisa melihat data tamu dan data akun mana pun yang belum dihapus.':
+		'Guest data stays on this device as plaintext. Signing in does not upload it automatically. The same browser profile can see guest data and any account data that was not deleted.',
+	'Sesi tidak bisa diverifikasi': 'Session could not be verified',
+	'Draf di layar ini tetap ada. Coba lagi untuk memeriksa sesi tanpa menutup editor.':
+		'Drafts on this screen are preserved. Retry to recheck the session without closing the editor.',
+	'Coba lagi': 'Retry',
 	'Sinkron:': 'Sync:',
 	'tersimpan di akunmu': 'saved to your account',
 	'menyinkron…': 'syncing…',

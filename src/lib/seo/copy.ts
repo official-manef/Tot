@@ -49,7 +49,7 @@ export const LANDING: Record<Locale, LandingCopy> = {
 			{ icon: '🪞', title: 'Cek jujur tiap 5 jawaban', text: 'Mendeteksi pilihan berputar (A>B>C>A), jawaban janggal, dan nilai yang kamu katakan tapi tidak kamu pilih.' },
 			{ icon: '⏱️', title: 'Pomodoro yang mengerti kamu', text: 'Ritme 25/5, 50/10, 52/17, 90/20, atau Flowtime. Tugas berat di jam puncakmu, tugas ringan saat energi turun.' },
 			{ icon: '💧', title: 'Jeda yang menyehatkan', text: 'Pengingat air putih, aturan mata 20-20-20, peregangan, napas kotak, dan berhenti saat sudah larut.' },
-			{ icon: '🔒', title: 'Privasi dan AI yang aman', text: 'Local-first. AI berjalan di server dengan batas pemakaian; kunci API milikmu dienkripsi AES-256-GCM.' }
+			{ icon: '🔒', title: 'Privasi dan AI yang aman', text: 'Local-first. Data di browser disimpan sebagai teks biasa, bukan terenkripsi. AI berjalan di server dengan batas pemakaian; kunci API milikmu dienkripsi AES-256-GCM.' }
 		],
 		faqTitle: 'Pertanyaan yang sering ditanyakan',
 		faq: [
@@ -58,7 +58,7 @@ export const LANDING: Record<Locale, LandingCopy> = {
 			{ q: 'Berapa lama waktu yang dibutuhkan?', a: 'Kamu memilih sendiri: 1, 3, 5, 10, atau 15 menit. Untuk 6–10 item, 3–5 menit biasanya cukup untuk menentukan 3 fokus teratas.' },
 			{ q: 'Apa bedanya dengan matriks Eisenhower?', a: 'Matriks Eisenhower mengelompokkan tugas ke 4 kotak. Pilih Prioritas menghasilkan urutan lengkap dengan angka keyakinan, dan mengecek apakah pilihanmu sesuai dengan nilai yang kamu katakan (misalnya penting vs mendesak).' },
 			{ q: 'Apakah ada Pomodoro?', a: 'Ya. Ada Pomodoro 25/5, Pemanasan 15/5, Fokus dalam 50/10, 52/17, siklus 90/20, dan Flowtime. Setelah tiap blok kamu memilih “lagi enak”, “biasa”, “jenuh”, atau “capek”, lalu aplikasi menyarankan lanjut, ganti proyek, jeda panjang, atau selesai.' },
-			{ q: 'Apakah gratis dan apakah dataku aman?', a: 'Gratis. Data tersimpan di browser-mu. Jika masuk dengan Google, data disinkron ke akunmu. AI bawaan punya batas harian; kunci API milikmu dienkripsi dan tidak pernah dikirim balik ke browser.' },
+			{ q: 'Apakah gratis dan apakah dataku aman?', a: 'Gratis. Data local-first tersimpan di browser-mu sebagai teks biasa, bukan terenkripsi, jadi siapa pun yang memakai profil browser yang sama bisa membacanya. Jika masuk dengan Google, data disinkron ke akunmu. Cookie sesi dienkripsi. AI bawaan punya batas harian; kunci API milikmu di server dienkripsi AES-256-GCM dan tidak pernah dikirim balik ke browser.' },
 			{ q: 'Bisakah dipakai bersama tim atau keluarga?', a: 'Bisa. Bagikan daftar sebagai JSON, setiap orang menilai di perangkatnya, lalu gabungkan hasilnya dengan skor Borda dan tingkat kesepakatan Kendall W.' },
 			{ q: 'Bisakah dipasang di HP?', a: 'Bisa. Pilih Prioritas adalah PWA: buka di browser lalu pilih “Tambahkan ke layar utama”. Mesin hitung tetap jalan offline.' }
 		],
@@ -87,7 +87,7 @@ export const LANDING: Record<Locale, LandingCopy> = {
 			{ icon: '🪞', title: 'An honest check every 5 answers', text: 'Detects circular choices (A>B>C>A), odd answers, and values you say you hold but do not choose.' },
 			{ icon: '⏱️', title: 'A Pomodoro that knows you', text: '25/5, 50/10, 52/17, 90/20 or Flowtime. Heavy tasks in your peak hours, light ones when energy dips.' },
 			{ icon: '💧', title: 'Breaks that keep you healthy', text: 'Water reminders, the 20-20-20 eye rule, stretches, box breathing, and stopping when it gets late.' },
-			{ icon: '🔒', title: 'Privacy and safe AI', text: 'Local-first. AI runs on the server with usage limits; your own API key is encrypted with AES-256-GCM.' }
+			{ icon: '🔒', title: 'Privacy and safe AI', text: 'Local-first. Browser data is stored as plaintext, not encrypted. AI runs on the server with usage limits; your own API key is encrypted with AES-256-GCM.' }
 		],
 		faqTitle: 'Frequently asked questions',
 		faq: [
@@ -96,7 +96,7 @@ export const LANDING: Record<Locale, LandingCopy> = {
 			{ q: 'How long does it take?', a: 'You choose: 1, 3, 5, 10 or 15 minutes. For 6–10 items, 3–5 minutes is usually enough to settle your top 3.' },
 			{ q: 'How is it different from the Eisenhower matrix?', a: 'The Eisenhower matrix sorts tasks into 4 boxes. Pick Priorities produces a full order with a certainty score, and checks whether your choices match the values you state (for example important vs urgent).' },
 			{ q: 'Does it include a Pomodoro timer?', a: 'Yes: Pomodoro 25/5, Warm-up 15/5, Deep focus 50/10, 52/17, 90/20 cycles and Flowtime. After each block you choose “in the flow”, “okay”, “bored” or “tired”, and the app suggests continuing, switching project, a long break or stopping.' },
-			{ q: 'Is it free, and is my data safe?', a: 'It is free. Data is stored in your browser. If you sign in with Google, it syncs to your account. The built-in AI has a daily limit; your own API key is encrypted and never sent back to the browser.' },
+			{ q: 'Is it free, and is my data safe?', a: 'It is free. Local-first data is stored in your browser as plaintext, not encrypted, so anyone using the same browser profile can read it. If you sign in with Google, it syncs to your account. The session cookie is encrypted. The built-in AI has a daily limit; your own API key is encrypted with AES-256-GCM on the server and never sent back to the browser.' },
 			{ q: 'Can I use it with a team or family?', a: 'Yes. Share the list as JSON, everyone ranks it on their own device, then merge the results with a Borda score and Kendall’s W agreement.' },
 			{ q: 'Can I install it on my phone?', a: 'Yes. Pick Priorities is a PWA: open it in your browser and choose “Add to Home Screen”. The engine keeps working offline.' }
 		],

@@ -1,42 +1,57 @@
 <script lang="ts">
 	import { onMount, type Snippet } from 'svelte';
 	import { i18n } from '#lib/i18n/i18n.svelte.ts';
+	import { cloud } from '#lib/state/cloud.svelte.ts';
 	let { title, close, children, actions }: { title:string; close:()=>void; children:Snippet; actions?:Snippet } = $props();
+	const masked = $derived(cloud.signedIn && cloud.masked);
 	let panel: HTMLDialogElement;
+	let mounted = false;
 	let start = 0;
 	let drag = $state(0);
 	let moved = false;
 	onMount(() => {
 		const origin = document.activeElement;
-		panel.showModal();
+		mounted = true;
+		if (!masked) panel.showModal();
 		return () => {
+			mounted = false;
 			panel?.close();
 			if (origin instanceof HTMLElement && origin.isConnected) origin.focus({ preventScroll:true });
 		};
 	});
+	$effect(() => {
+		if (masked) {
+			drag = 0;
+			return;
+		}
+		if (mounted && panel && !panel.open) {
+			try { panel.showModal(); } catch {}
+		}
+	});
 	function down(e:PointerEvent) {
+		if (masked) return;
 		start = e.clientY;
 		moved = false;
 		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
 	}
 	function move(e:PointerEvent) {
-		if (!(e.currentTarget as HTMLElement).hasPointerCapture(e.pointerId)) return;
+		if (masked || !(e.currentTarget as HTMLElement).hasPointerCapture(e.pointerId)) return;
 		drag = Math.max(0, e.clientY-start);
 		if (Math.abs(e.clientY-start) > 5) moved = true;
 	}
 </script>
 
-<dialog bind:this={panel} class="sheet" aria-label={title} oncancel={(e)=>{e.preventDefault();close()}}
-	onpointerdown={(e)=>{if(e.target === panel && e.clientY < panel.getBoundingClientRect().top) close()}}
+<dialog bind:this={panel} class="sheet" class:masked inert={masked} aria-hidden={masked ? 'true' : undefined} aria-label={title} oncancel={(e)=>{e.preventDefault();if(!masked) close()}}
+	onpointerdown={(e)=>{if(!masked && e.target === panel && e.clientY < panel.getBoundingClientRect().top) close()}}
 	style:transform={drag ? 'translateY('+drag+'px)' : undefined}>
 	<header>
 		<button class="grip" aria-label={i18n.locale==='id'?'Tutup panel':'Close panel'}
 			onpointerdown={down} onpointermove={move}
 			onpointercancel={()=>{drag=0;moved=true}}
-			onpointerup={()=>{if(drag>52) close();drag=0}}
-			onclick={(e)=>{if(!moved || !e.detail) close()}}><span></span></button>
+			onpointerup={()=>{if(!masked && drag>52) close();drag=0}}
+			onclick={(e)=>{if(!masked && (!moved || !e.detail)) close()}}><span></span></button>
 		<h2>{title}</h2>
-		<button class="close" aria-label={i18n.locale==='id'?'Tutup':'Close'} onclick={close}>✕</button>
+		<button class="close" aria-label={i18n.locale==='id'?'Tutup':'Close'} onclick={()=>{if(!masked) close()}}>✕</button>
 	</header>
 	<div class="content">{@render children()}</div>
 	{#if actions}<footer>{@render actions()}</footer>{/if}
@@ -46,6 +61,8 @@
 		width:min(100%,36rem);max-width:100%;max-height:calc(var(--tot-h,100dvh) - env(safe-area-inset-top) - 12px);
 		padding:0;color:var(--fg);background:var(--card);border:0;border-radius:24px 24px 0 0;box-shadow:0 -4px 36px #23134324;overflow:hidden}
 	.sheet[open]{display:flex;flex-direction:column}
+	.sheet.masked{visibility:hidden;pointer-events:none}
+	.sheet.masked::backdrop{visibility:hidden}
 	.sheet::backdrop {touch-action:pinch-zoom;background:#24193970}
 	header {touch-action:pinch-zoom;position:relative;flex:none;display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:12px 12px 6px 20px;border-bottom:1px solid #ddd6e9}
 	h2 {font:800 1.22rem/1.25 var(--font);margin:0;min-width:0;pointer-events:none}
