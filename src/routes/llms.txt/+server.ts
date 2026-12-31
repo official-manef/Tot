@@ -23,7 +23,7 @@ Free web app (PWA) by MANEF. Languages: Indonesian (default) and English. Works 
 - Question choice: expected information ½·ln(1 + s²·h(m)), weighted towards the top-k boundary.
 - Consistency checkpoint every 5 answers: stated-vs-revealed values, preference cycles, most surprising answer.
 - Focus rhythms: Pomodoro 25/5, Warm-up 15/5, Deep 50/10, 52/17, 90/20, Flowtime; breaks suggest water, 20-20-20 eye rule, stretching, box breathing.
-- Privacy: local-first; built-in AI has per-user daily limits; users’ own API keys are encrypted with AES-256-GCM server-side.
+- Privacy: local-first browser data is stored as plaintext (not encrypted) in the browser profile; anyone using the same profile can read it. The session cookie is encrypted. Built-in AI has per-user daily limits; users’ own API keys are encrypted with AES-256-GCM server-side.
 - App: ${base}/app
 `;
 	return new Response(body, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } });

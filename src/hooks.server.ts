@@ -12,10 +12,13 @@ function localeFor(path: string, detected: Locale): Locale {
 export const handle: Handle = async ({ event, resolve }) => {
 	event.locals.requestId = crypto.randomUUID();
 	const cookie = event.cookies.get(LOCALE_COOKIE);
+	const cfCountry = event.request.headers.get('cf-ipcountry')?.trim().toUpperCase();
 	const detected = detectLocale({
 		cookie,
-		// Set by Vercel's edge from the visitor IP; absent locally.
-		country: event.request.headers.get('x-vercel-ip-country'),
+		// Set by Vercel's edge or Cloudflare Workers from the visitor IP; ignore Cloudflare XX/T1 sentinels.
+		country:
+			event.request.headers.get('x-vercel-ip-country') ??
+			(cfCountry && cfCountry !== 'XX' && cfCountry !== 'T1' ? cfCountry : null),
 		acceptLanguage: event.request.headers.get('accept-language')
 	});
 	const path = event.url.pathname;

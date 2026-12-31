@@ -134,7 +134,8 @@ export function clearSession(event: AuthEvent, config: AuthConfig) {
 
 async function readRecord(
 	event: AuthEvent,
-	forceRefreshToken = false
+	forceRefreshToken = false,
+	expectedScope?: string
 ): Promise<SessionRecord | null> {
 	const config = authConfiguration();
 	if (!config.enabled) return null;
@@ -146,6 +147,10 @@ async function readRecord(
 		return null;
 	}
 	let record = parsed.data;
+	// A stale tab must not refresh or clear the current account's session.
+	if (expectedScope !== undefined && expectedScope !== await storageScope(identity(config, record.subject))) {
+		return null;
+	}
 	const now = Math.floor(Date.now() / 1000);
 	if (record.expiresAt <= now) {
 		clearSession(event, config);
@@ -167,13 +172,24 @@ async function readRecord(
 	return record;
 }
 
+function identity(config: AuthConfig, subject: string) {
+	return `${config.provider === 'workos' ? issuerFor(config.clientId) : GOOGLE_ISSUER}|${subject}`;
+}
+
+// Stable local namespace, independent of email changes. Never a credential.
+export async function storageScope(tokenIdentifier: string) {
+	const bytes = new TextEncoder().encode('pilih-prioritas:v2:' + tokenIdentifier);
+	const digest = await crypto.subtle.digest('SHA-256', bytes);
+	return Buffer.from(digest).toString('base64url');
+}
+
 export async function readSession(event: AuthEvent): Promise<Session | null> {
 	const config = authConfiguration();
 	const record = await readRecord(event);
 	if (!record || !config.enabled) return null;
 	return {
 		subject: record.subject,
-		tokenIdentifier: `${config.provider === 'workos' ? issuerFor(config.clientId) : GOOGLE_ISSUER}|${record.subject}`,
+		tokenIdentifier: identity(config, record.subject),
 		...(record.email ? { email: record.email } : {}),
 		expiresAt: record.expiresAt * 1000
 	};
@@ -187,8 +203,8 @@ export async function requireSession(event: AuthEvent): Promise<Session> {
 
 export async function getConvexToken(
 	event: AuthEvent,
-	options: { forceRefreshToken?: boolean } = {}
+	options: { forceRefreshToken?: boolean; scope?: string } = {}
 ): Promise<string | null> {
-	const config = authConfiguration();
-	return (await readRecord(event, options.forceRefreshToken))?.idToken ?? null;
+	const record = await readRecord(event, options.forceRefreshToken, options.scope);
+	return record?.idToken ?? null;
 }

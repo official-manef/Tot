@@ -4,6 +4,32 @@ export type TaskDraft = { title: string; tags: string[]; durationMin?: number; r
 export const TASK_LIMIT = 60;
 export const IMPORT_LIMIT = 256_000;
 
+// Reject oversized pastes before the browser lays out the incoming text.
+export function exceedsPasteLimit(field: Pick<HTMLTextAreaElement, 'value' | 'selectionStart' | 'selectionEnd'>, text: string) {
+	const replaced = field.selectionEnd - field.selectionStart;
+	return field.value.length - replaced + text.length > IMPORT_LIMIT;
+}
+
+// Independent lists share task names, not local ids. Use the same identity
+// when editing a task as when importing a list or merging rankings.
+export function taskKey(title: string) {
+	return title.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+export function hasDuplicateTask(
+	items: { id: string; title: string; active: boolean }[],
+	titles: string[],
+	replacing?: string
+) {
+	const seen = new Set(items.filter(i => i.active && i.id !== replacing).map(i => taskKey(i.title)));
+	for (const title of titles) {
+		const key = taskKey(title);
+		if (seen.has(key)) return true;
+		seen.add(key);
+	}
+	return false;
+}
+
 function clean(raw: string) {
 	return raw.replace(/[\u200b\u2060]/g,'').trim();
 }

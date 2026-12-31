@@ -73,7 +73,7 @@
 				root.style.setProperty('--tot-y',y+'px');
 				root.style.setProperty('--tot-bottom',Math.max(0,innerHeight-h-y)+'px');
 				const current=document.activeElement;
-				if(resized && h<innerHeight && current instanceof HTMLElement && current.matches('textarea,input,select')){
+				if(resized && current instanceof HTMLElement && current.matches('textarea,input,select') && (h<innerHeight || current.closest('dialog[open]'))){
 					const bounds=current.getBoundingClientRect();
 					if(bounds.bottom>y+h-12 || bounds.top<y+52) current.scrollIntoView({block:'center',behavior:'instant'});
 				}
@@ -99,10 +99,10 @@
 	import { i18n, setLocale, t } from '#lib/i18n/i18n.svelte.ts';
 	import { onMount } from 'svelte';
 	import { fade, fly } from 'svelte/transition';
-	import { app, dayLog, save, uid, type Stage } from '#lib/state/app.svelte.ts';
+	import { app, dayLog, persistSnapshot, save, uid, type Stage } from '#lib/state/app.svelte.ts';
 	import { initEngine, rt } from '#lib/state/runtime.svelte.ts';
 	import { level, onToast, addWater } from '#lib/state/game.ts';
-	import { cloud } from '#lib/state/cloud.svelte.ts';
+	import { cloud, recheckSession } from '#lib/state/cloud.svelte.ts';
 	import Welcome from './Welcome.svelte';
 	import Onboarding from './Onboarding.svelte';
 	import Items from './Items.svelte';
@@ -143,10 +143,13 @@
 		const query = new URL(location.href).searchParams;
 		if (app.stage === 'mulai' && !app.items.length && (query.get('start') === 'list' || query.get('source') === 'pwa')) app.stage = 'daftar';
 		const wanted = query.get('stage');
-		if (wanted === 'daftar') go('daftar');
-		else if (wanted === 'duel') go(activeCount >= 2 ? 'duel' : 'daftar');
-		else if (wanted === 'fokus') go(app.run || app.decisions.length ? 'fokus' : 'daftar');
+		// Opening a shortcut must not mark a fresh account snapshot as newer
+		// than the remote data that is still being fetched.
+		if (wanted === 'daftar') app.stage = 'daftar';
+		else if (wanted === 'duel') app.stage = activeCount >= 2 ? 'duel' : 'daftar';
+		else if (wanted === 'fokus') app.stage = app.run || app.decisions.length ? 'fokus' : 'daftar';
 		if (wanted) {
+			if (!cloud.signedIn || app.updatedAt !== undefined) persistSnapshot();
 			const url = new URL(location.href);
 			url.searchParams.delete('stage');
 			history.replaceState(history.state, '', url);
@@ -225,9 +228,34 @@
 		dayLog();
 		addWater();
 	}
+
+	let maskEl: HTMLDialogElement | undefined = $state();
+	const masked = $derived(cloud.signedIn && cloud.masked);
+	$effect(() => {
+		if (!masked) return;
+		const onKey = (e: KeyboardEvent) => {
+			if (e.key === 'Escape') {
+				e.preventDefault();
+				e.stopPropagation();
+			}
+		};
+		window.addEventListener('keydown', onKey, true);
+		queueMicrotask(() => {
+			try {
+				if (maskEl && !maskEl.open) maskEl.showModal();
+			} catch {
+				// Avoid WPT inert-with-modal-dialog-003 blocking Retry if top-layer stacking throws:
+				// close underlying sheet modals without unmounting their Svelte state/drafts, and show the mask open.
+				for (const sheet of document.querySelectorAll<HTMLDialogElement>('dialog.sheet[open]')) sheet.close();
+				if (maskEl && !maskEl.open) maskEl.show();
+			}
+			maskEl?.querySelector('button')?.focus();
+		});
+		return () => window.removeEventListener('keydown', onKey, true);
+	});
 </script>
 
-<div class="shell">
+<div class="shell" inert={masked} aria-hidden={masked ? 'true' : undefined}>
 <header class="top">
 	{#if phone.current}
 		<div class="caption"><img src="/favicon.svg" alt="" width="22" height="22"/>{labels[stepIndex] ?? t('Pilih Prioritas')}</div>
@@ -262,7 +290,7 @@
 	>
 	{#if cloud.enabled && !cloud.signedIn}
 		<a class="btn small" href="/auth/login" data-sveltekit-reload>{t('Masuk')}</a>
-	{:else if cloud.signedIn}
+	{:else if cloud.enabled && cloud.signedIn}
 		<span class="sync" title={cloud.sync === 'error' ? cloud.syncError : t('Sinkron akun')}
 			>{cloud.sync === 'error' ? '⚠️' : cloud.sync === 'syncing' ? '⟳' : '☁️'}<span class="sr-only"
 				>Status sinkron: {cloud.sync}</span
@@ -369,18 +397,39 @@
 {/if}
 </div>
 
- {#if incoming!==null}
-	<Bulk initial={incoming} close={()=>incoming=null} add={accept}/>
-{/if}
-{#if settingsOpen}
-	<Settings {openImport} close={() => (settingsOpen = false)} />
-{/if}
+<div class="overlays" inert={masked} aria-hidden={masked ? 'true' : undefined}>
+	{#if incoming!==null}
+		<Bulk initial={incoming} close={()=>incoming=null} add={accept}/>
+	{/if}
+	{#if settingsOpen}
+		<Settings {openImport} close={() => (settingsOpen = false)} />
+	{/if}
+</div>
 
 <div class="toasts" aria-live="polite">
 	{#each toasts as t (t.id)}
 		<div class="toast" in:fly={{ y: 20 }} out:fade>{t.msg}</div>
 	{/each}
 </div>
+
+{#if masked}
+	<dialog
+		class="session-mask"
+		role="alertdialog"
+		aria-modal="true"
+		aria-labelledby="session-mask-title"
+		bind:this={maskEl}
+		oncancel={(e) => e.preventDefault()}
+	>
+		<div class="card">
+			<h2 id="session-mask-title">{id ? 'Sesi tidak bisa diverifikasi' : 'Session could not be verified'}</h2>
+			<p>{id
+				? 'Draf di layar ini tetap ada. Coba lagi untuk memeriksa sesi tanpa menutup editor.'
+				: 'Drafts on this screen are preserved. Retry to recheck the session without closing the editor.'}</p>
+			<button class="btn primary" disabled={cloud.recheck === 'checking'} onclick={() => void recheckSession({ force: true })}>{cloud.recheck === 'checking' ? (id ? 'Memeriksa…' : 'Checking…') : (id ? 'Coba lagi' : 'Retry')}</button>
+		</div>
+	</dialog>
+{/if}
 
 <style>
 	.top {
@@ -609,7 +658,7 @@
 		.steps .step .dot {flex:none}
 		.steps .step:disabled {opacity:.65}
 		.toasts {bottom:calc(74px + env(safe-area-inset-bottom))}
-		.shell:has(:global(input:focus)) .rail {display:none}
+		.shell:has(:global(input:focus)):not(:has(:global(dialog[open]))) .rail {display:none}
 	}
 	@media(max-height:465px) and (max-width:960px){
 		.top {min-height:40px;padding-block:calc(3px + env(safe-area-inset-top)) 3px}
@@ -642,5 +691,32 @@
 		background:var(--line);color:#fff;white-space:nowrap;font-weight:600
 	}
 	.gesture-guide span:first-child {color:var(--hi)}
+	.overlays {
+		display: contents;
+	}
+	.session-mask {
+		position: fixed;
+		inset: 0;
+		z-index: 90;
+		width: 100%;
+		max-width: none;
+		height: 100%;
+		max-height: none;
+		margin: 0;
+		padding: 1.25rem;
+		border: 0;
+		background: var(--bg);
+		display: grid;
+		place-items: center;
+	}
+	.session-mask::backdrop {
+		background: var(--bg);
+	}
+	.session-mask .card {
+		width: min(28rem, 100%);
+		background: var(--card);
+		border: var(--bw) solid var(--line);
+		box-shadow: var(--shadow);
+	}
  
 </style>

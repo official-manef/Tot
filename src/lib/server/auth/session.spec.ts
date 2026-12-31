@@ -10,7 +10,8 @@ import {
 	getConvexToken,
 	readSession,
 	requireSession,
-	saveTransaction
+	saveTransaction,
+	storageScope
 } from './session';
 
 const { privateEnv, publicEnv } = vi.hoisted(() => ({
@@ -149,4 +150,17 @@ test('large refresh credentials are omitted and expired nonrenewable sessions re
 	expect(refreshIdentity).not.toHaveBeenCalled();
 	vi.setSystemTime(Date.now() + 121_000);
 	expect(await readSession(current)).toBeNull();
+});
+
+test('the old tab cannot obtain a refreshed token for a different account', async () => {
+	const current = event();
+	await establishSession(current, config(), tokens());
+	const scope = await storageScope((await requireSession(current)).tokenIdentifier);
+	expect(await getConvexToken(current, { scope })).toBe('test-id-token');
+	await establishSession(current, config(), { ...tokens(), subject: 'member-2', idToken: 'second-token' });
+	expect(await getConvexToken(current, { scope, forceRefreshToken: true })).toBeNull();
+	expect(refreshIdentity).not.toHaveBeenCalled();
+	const second = await storageScope((await requireSession(current)).tokenIdentifier);
+	expect(second).not.toBe(scope);
+	expect(await getConvexToken(current, { scope: second })).toBe('second-token');
 });

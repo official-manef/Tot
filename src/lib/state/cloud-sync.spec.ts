@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 
 const local = vi.hoisted(() => ({ app: { updatedAt: 1 }, persistSnapshot: vi.fn() }));
-vi.mock('./app.svelte.ts', () => ({ ...local, fresh: () => ({}) }));
+vi.mock('./app.svelte.ts', () => ({ ...local, fresh: () => ({}), hasAccountStorage: () => true }));
 
 afterEach(() => {
 	vi.useRealTimers();

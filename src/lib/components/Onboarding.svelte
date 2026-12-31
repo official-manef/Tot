@@ -31,10 +31,12 @@
 	}
 
 	function onkey(e: KeyboardEvent) {
-		if (!q || e.repeat || document.querySelector('dialog[open]')) return;
+		if (!q || e.repeat || e.defaultPrevented || e.isComposing || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || document.querySelector('dialog[open]')) return;
 		if (e.key === 'ArrowLeft') pick(q.a, q.b);
 		else if (e.key === 'ArrowRight') pick(q.b, q.a);
 		else if (e.key === 'ArrowDown') next();
+		else return;
+		e.preventDefault();
 	}
 </script>
 

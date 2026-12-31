@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Sheet from './Sheet.svelte';
-	import { looksLikeTasks } from '#lib/content/tasks.ts';
+	import { onMount } from 'svelte';
+	import { hasDuplicateTask, looksLikeTasks } from '#lib/content/tasks.ts';
 	import type { Cadence } from '#lib/content/tasks.ts';
 	const en=$derived(i18n.locale==='en');
 	let title=$state('');
@@ -12,6 +13,44 @@
 	let selected=$state<string[]>([]);
 	let duplicate=$state(false);
 	let deleting=$state(false);
+	let list: HTMLUListElement;
+
+	// On a short viewport (including a virtual keyboard) main scrolls instead
+	// of the list. Preserve the list's position across that layout change.
+	onMount(() => {
+		const compact = matchMedia('(max-width:960px) and (max-height:499px)');
+		let offset = 0;
+		let frame = 0;
+		const remember = () => {
+			if (!compact.matches) offset = list.scrollTop;
+		};
+		const revealFocus = () => {
+			// Rotation may leave focus on a different task than the saved offset.
+			const active = document.activeElement;
+			const pane = compact.matches ? list.closest('main') : list;
+			if (pane && active instanceof HTMLElement && list.contains(active) && active.matches('.title,.remove')) {
+				const task = active.getBoundingClientRect();
+				const bounds = pane.getBoundingClientRect();
+				if (task.bottom <= bounds.top || task.top >= bounds.bottom) {
+					active.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+				}
+			}
+		};
+		const restore = () => {
+			if (!compact.matches) list.scrollTop = offset;
+			// App updates --tot-h on the next frame. Measuring earlier can mistake
+			// a temporarily collapsed list for a task that needs scrolling.
+			cancelAnimationFrame(frame);
+			frame = requestAnimationFrame(revealFocus);
+		};
+		list.addEventListener('scroll', remember);
+		compact.addEventListener('change', restore);
+		return () => {
+			cancelAnimationFrame(frame);
+			list.removeEventListener('scroll', remember);
+			compact.removeEventListener('change', restore);
+		};
+	});
 	function edit(it:typeof app.items[number]){
 		title=it.title;
 		note=it.note ?? '';
@@ -28,11 +67,16 @@
 		e.preventDefault();
 		const it=app.items.find(i=>i.id===open);
 		if(!it || !title.trim()) return;
-		duplicate=app.items.some(i=>i.active && i.id!==open && i.title.toLowerCase()===title.trim().toLowerCase());
+		duplicate=hasDuplicateTask(app.items, [title], it.id);
 		if(duplicate) {
-			(e.currentTarget as HTMLFormElement).querySelector<HTMLInputElement>('input[type=text]')?.focus();
+			const name = (e.currentTarget as HTMLFormElement).querySelector('textarea[required]');
+			if (name instanceof HTMLTextAreaElement) {
+				name.focus({ preventScroll: true });
+				name.scrollIntoView({ block: 'center', behavior: 'instant' });
+			}
 			return;
 		}
+		if (e.submitter instanceof HTMLButtonElement && e.submitter.name === 'activate') it.active = true;
 		it.title=title.trim();
 		it.note=note.trim() || undefined;
 		it.durationMin=minutes;
@@ -88,7 +132,7 @@
 	function add(title: string, tags: string[] = []) {
 		const t = title.replace(/\s+/g, ' ').trim().slice(0, 120);
 		if (!t || app.items.length >= MAX) return;
-		if (app.items.some((i) => i.active && i.title.toLowerCase() === t.toLowerCase())) return;
+		if (hasDuplicateTask(app.items, [t])) return;
 		app.items.push({ id: uid(), title: t, tags: [...tags], active: true });
 		gain(XP.addItem);
 		save();
@@ -133,14 +177,19 @@
 
 	function acceptSplit() {
 		if (!splitFor) return;
-		if (app.items.length + splitFor.parts.length > MAX) {
+		const parts = splitFor.parts.map(p => p.replace(/\s+/g, ' ').trim().slice(0, 120));
+		if (parts.length < 2 || parts.some(p => !p) || hasDuplicateTask(app.items, parts, splitFor.id)) {
+			aiError = en ? 'Give each task a unique name.' : 'Gunakan nama yang berbeda untuk setiap tugas.';
+			return;
+		}
+		if (app.items.length + parts.length > MAX) {
 			aiError = i18n.locale === 'id' ? 'Hasil pemecahan melebihi batas 60 tugas.' : 'This split exceeds the 60-task limit.';
 			return;
 		}
 		const it = app.items.find((i) => i.id === splitFor!.id);
 		if (it) {
 			it.active = false;
-			for (const p of splitFor.parts) add(p, it.tags);
+			for (const p of parts) add(p, it.tags);
 		}
 		splitFor = null;
 		open=null;
@@ -225,7 +274,7 @@
 		<div class="dock"><button class="btn primary" onclick={() => go('waktu')}>{t('Lanjut')} →</button></div>
 	{/if}
 	{#if !app.items.length}<p class="empty-guide">{en?'Hold empty space, then swipe to navigate.':'Tahan area kosong, lalu geser untuk membuka menu.'}</p>{/if}
-	<ul class="list" aria-label={en?'Tasks':'Daftar tugas'}>
+	<ul class="list" bind:this={list} aria-label={en?'Tasks':'Daftar tugas'}>
 		{#each app.items as it (it.id)}
 			<li class="item" class:off={!it.active} animate:flip={{ duration: 220 }}>
 				<div class="head">
@@ -255,14 +304,17 @@
 					<Sheet title={en?'Task details':'Detail tugas'} close={()=>open=null}>
 						{#snippet actions()}
 							<button class="btn primary" type="submit" form="task-edit" disabled={!title.trim()}>{en?'Save changes':'Simpan perubahan'}</button>
+							{#if !it.active}
+								<button class="btn ghost small" type="submit" form="task-edit" name="activate">{t('Aktifkan')}</button>
+							{/if}
 						{/snippet}
 						<form id="task-edit" class="stack task-edit" onsubmit={updateItem}>
 							<label class="field">{en?'Task name':'Nama tugas'}
-								<textarea rows="2" maxlength="120" required bind:value={title}
+								<textarea rows="2" maxlength="120" required bind:value={title} aria-invalid={duplicate} aria-describedby={duplicate ? 'task-duplicate' : undefined}
 									oninput={(event)=>{event.currentTarget.value=event.currentTarget.value.replace(/[\r\n]+/g,' ');duplicate=false}}
 									onkeydown={(e)=>{if(e.key==='Enter' && !e.isComposing){e.preventDefault();e.currentTarget.form?.requestSubmit()}}}></textarea>
 							</label>
-							{#if duplicate}<p role="alert">{en?'Already listed':'Nama tugas sudah ada'}</p>{/if}
+							{#if duplicate}<p id="task-duplicate" class="err" role="alert">{en?'Already listed':'Nama tugas sudah ada'}</p>{/if}
 							<label class="field">{en?'Estimated minutes (optional)':'Perkiraan durasi (menit, opsional)'}
 								<input type="number" inputmode="numeric" min="1" max="1440" step="1" placeholder="25" bind:value={minutes}/>
 							</label>
@@ -301,8 +353,6 @@
 							>
 							<button class="btn ghost small" disabled={busy === it.id || app.run?.itemId === it.id} onclick={() => doSplit(it.id)}>{t('Pecah')}</button>
 						{/if}
-					{:else}
-						<button class="btn ghost small" onclick={() => ((it.active = true), save())}>{t('Aktifkan')}</button>
 					{/if}
 					</div>
 						{#if aiError}<p role="alert">{aiError}</p>{/if}
@@ -426,7 +476,7 @@
 	.interval label {min-width:0}
 	.danger {color:var(--bad);margin:.6rem auto 0}
 	.task-edit {gap:.85rem}
-	.task-edit textarea {field-sizing:content;min-height:calc(4lh + 1.1rem + 4px);max-height:16rem;line-height:1.4;overscroll-behavior:none}
+	.task-edit textarea {field-sizing:content;min-height:calc(4lh + 1.1rem + 4px);max-height:clamp(7rem,calc(var(--tot-h,100dvh) - 12rem),16rem);line-height:1.4;overscroll-behavior:none}
 	.task-edit textarea[required] {min-height:calc(2lh + 1.1rem + 4px)}
 	.tasks .list:has(:global(dialog[open])) {overflow:hidden}
 	.hint {padding:0 .25rem .35rem;color:var(--primary-2)}

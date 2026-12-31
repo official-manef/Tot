@@ -1,4 +1,4 @@
-import { authConfiguration, readSession } from '#lib/server/auth/session.ts';
+import { authConfiguration, readSession, storageScope } from '#lib/server/auth/session.ts';
 import type { LayoutServerLoad } from './$types';
 
 export const load: LayoutServerLoad = async (event) => {
@@ -9,8 +9,8 @@ export const load: LayoutServerLoad = async (event) => {
 		locale: event.locals.locale,
 		auth: {
 			enabled: authConfiguration().enabled,
-			// Only safe display fields; tokens never reach page data.
-			session: session ? { email: session.email ?? null, expiresAt: session.expiresAt } : null
+			// Public display fields and a local storage namespace. Tokens stay server-side.
+			session: session ? { scope: await storageScope(session.tokenIdentifier), email: session.email ?? null, expiresAt: session.expiresAt } : null
 		}
 	};
 };

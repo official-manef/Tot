@@ -1,5 +1,27 @@
 import { expect, test } from 'vitest';
-import { parseTasks, taskPrompt } from './tasks.ts';
+import { exceedsPasteLimit, IMPORT_LIMIT, hasDuplicateTask, parseTasks, taskPrompt } from './tasks.ts';
+
+test('paste size accounts for selected text and never truncates the draft', () => {
+	const field = { value: 'abcd', selectionStart: 1, selectionEnd: 3 };
+	expect(exceedsPasteLimit(field, 'x'.repeat(IMPORT_LIMIT - 2))).toBe(false);
+	expect(exceedsPasteLimit(field, 'x'.repeat(IMPORT_LIMIT - 1))).toBe(true);
+	const all = { ...field, selectionStart: 0, selectionEnd: 4 };
+	expect(exceedsPasteLimit(all, 'x'.repeat(IMPORT_LIMIT))).toBe(false);
+	expect(exceedsPasteLimit(all, 'x'.repeat(IMPORT_LIMIT + 1))).toBe(true);
+	expect(field.value).toBe('abcd');
+});
+
+test('editing or splitting cannot create ambiguous names in a shared ranking', () => {
+	const items = [
+		{ id: 'a', title: 'Read book', active: true },
+		{ id: 'b', title: 'Write draft', active: true },
+		{ id: 'c', title: 'Walk', active: false }
+	];
+	expect(hasDuplicateTask(items, [' READ   book '], 'b')).toBe(true);
+	expect(hasDuplicateTask(items, ['Plan trip', 'plan\tTRIP'], 'b')).toBe(true);
+	expect(hasDuplicateTask(items, ['Read book', 'Walk'], 'a')).toBe(false);
+	expect(hasDuplicateTask(items, ['Outline', 'Write draft'], 'a')).toBe(true);
+});
 
 test('plain text preserves meaningful initial numbers', () => {
 	expect(parseTasks('2026 Roadmap\n2. Send report', []).map(item=>item.title)).toEqual(['2026 Roadmap', 'Send report']);
