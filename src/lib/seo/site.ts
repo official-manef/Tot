@@ -6,5 +6,4 @@ export function origin(): string {
 	return siteOrigin(env.PUBLIC_SITE_URL) ?? 'https://tot.manef.dev';
 }
 
-export const BRAND = { id: 'Pilih Prioritas', en: 'Pick Priorities' } as const;
-export const PUBLISHER = { name: 'MANEF', url: 'https://manef.dev' } as const;
+export { BRAND, PUBLISHER } from './brand.ts';

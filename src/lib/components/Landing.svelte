@@ -3,6 +3,7 @@
 	import type { Locale } from '#lib/i18n/locale.ts';
 	import { HOME_PATH, HOW_PATH, LANDING } from '#lib/seo/copy.ts';
 	import { BRAND, origin, PUBLISHER } from '#lib/seo/site.ts';
+	import { landingJsonLd } from '#lib/seo/jsonld.ts';
 	import World from './World.svelte';
 	import Seo from './Seo.svelte';
 
@@ -11,47 +12,7 @@
 	const other: Locale = $derived(locale === 'id' ? 'en' : 'id');
 	const base = origin();
 
-	const jsonld = $derived([
-		{
-			'@context': 'https://schema.org',
-			'@type': 'WebApplication',
-			name: BRAND[locale],
-			alternateName: BRAND[other],
-			url: base + HOME_PATH[locale],
-			description: c.description,
-			applicationCategory: 'ProductivityApplication',
-			operatingSystem: 'Web, Android, iOS, Windows, macOS, Linux',
-			browserRequirements: 'Requires JavaScript and WebAssembly',
-			inLanguage: ['id', 'en'],
-			isAccessibleForFree: true,
-			offers: { '@type': 'Offer', price: '0', priceCurrency: 'IDR' },
-			featureList: c.features.map((f) => f.title),
-			publisher: { '@type': 'Organization', name: PUBLISHER.name, url: PUBLISHER.url }
-		},
-		{
-			'@context': 'https://schema.org',
-			'@type': 'HowTo',
-			name: c.howTitle,
-			totalTime: 'PT5M',
-			step: c.steps.map((s, i) => ({ '@type': 'HowToStep', position: i + 1, name: s.name, text: s.text }))
-		},
-		{
-			'@context': 'https://schema.org',
-			'@type': 'FAQPage',
-			mainEntity: c.faq.map((f) => ({
-				'@type': 'Question',
-				name: f.q,
-				acceptedAnswer: { '@type': 'Answer', text: f.a }
-			}))
-		},
-		{
-			'@context': 'https://schema.org',
-			'@type': 'Organization',
-			name: PUBLISHER.name,
-			url: PUBLISHER.url,
-			logo: `${base}/icons/icon-512.png`
-		}
-	]);
+	const jsonld = $derived(landingJsonLd(locale, base));
 
 	function remember(l: Locale) {
 		document.cookie = `pp_lang=${l}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;

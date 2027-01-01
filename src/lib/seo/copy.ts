@@ -28,9 +28,9 @@ export interface LandingCopy {
 
 export const LANDING: Record<Locale, LandingCopy> = {
 	id: {
-		title: 'Pilih Prioritas — urutkan prioritas dengan ini-atau-itu, lalu fokus',
+		title: 'Urutkan prioritas: matriks keputusan ini-atau-itu & timer fokus',
 		description:
-			'Aplikasi gratis untuk mengurutkan prioritas lewat pertanyaan ini-atau-itu. Mesin Bayesian menyusun urutan, mengecek konsistensi tiap 5 jawaban, lalu mengatur Pomodoro, jeda, minum air, dan kapan ganti proyek.',
+			'Bandingkan dua tugas sekaligus, mesin Bayesian menyusun ranking prioritas beserta keyakinannya, lalu atur blok fokus Pomodoro dan jeda. Gratis, local-first, PWA.',
 		h1: 'Semua terasa penting? Pilih satu dari dua.',
 		lead:
 			'Pilih Prioritas mengubah daftar yang bikin pusing menjadi urutan yang jelas. Kamu cukup menjawab “ini atau itu”. Mesin hitung memilih pertanyaan yang paling membantu, mengecek apakah pilihanmu konsisten, lalu menyusun blok fokus dan jeda untukmu.',
@@ -66,9 +66,9 @@ export const LANDING: Record<Locale, LandingCopy> = {
 		switchLang: 'English'
 	},
 	en: {
-		title: 'Pick Priorities — rank what matters with this-or-that, then focus',
+		title: 'Rank priorities: this-or-that decision matrix & focus timer',
 		description:
-			'A free app to rank your priorities with this-or-that questions. A Bayesian engine builds the order, checks consistency every 5 answers, then plans Pomodoro blocks, breaks, water and when to switch projects.',
+			'Compare two tasks at a time; a Bayesian engine ranks your priorities with certainty scores, then plans Pomodoro focus blocks and breaks. Free, local-first PWA.',
 		h1: 'Everything feels important? Pick one of two.',
 		lead:
 			'Pick Priorities turns an overwhelming list into a clear order. You only answer “this or that”. The engine asks the most useful questions, checks that your choices are consistent, then plans focus blocks and breaks for you.',
@@ -106,4 +106,18 @@ export const LANDING: Record<Locale, LandingCopy> = {
 };
 
 export const HOW_PATH: Record<Locale, string> = { id: '/cara-kerja', en: '/en/how-it-works' };
-export const HOME_PATH: Record<Locale, string> = { id: '/', en: '/en' };
+export const HOME_PATH: Record<Locale, string> = { id: '/id', en: '/en' };
+
+// Unique, non-brand-first search snippets for the explainer pages (one per language).
+export const HOW_SEO: Record<Locale, { title: string; description: string }> = {
+	id: {
+		title: 'Cara kerja ranking prioritas: model Bayesian Bradley–Terry–Davidson',
+		description:
+			'Penjelasan matematika dan aturan di balik ranking prioritas: perbandingan berpasangan Bradley–Terry–Davidson Bayesian, checkpoint konsistensi tiap 5 jawaban, Pomodoro, dan jeda.'
+	},
+	en: {
+		title: 'How priority ranking works: Bayesian Bradley–Terry–Davidson model',
+		description:
+			'The maths and rules behind priority ranking: Bayesian Bradley–Terry–Davidson pairwise comparison, consistency checkpoints every 5 answers, and Pomodoro and break rules.'
+	}
+};
