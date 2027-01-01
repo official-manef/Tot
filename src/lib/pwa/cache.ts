@@ -13,6 +13,6 @@ export function offlineRoute(path: string, navigation: boolean) {
 	if (path === '/app/__data.json') return 'data';
 	if (!navigation) return null;
 	if (path === '/app' || path === '/app/') return 'app';
-	if (path === '/' || path === '/en' || path === '/en/') return 'home';
+	if (path === '/' || path === '/id' || path === '/id/' || path === '/en' || path === '/en/') return 'home';
 	return null;
 }

@@ -5,7 +5,7 @@ import { detectLocale, isBot, LOCALE_COOKIE, type Locale } from '#lib/i18n/local
 /** Public pages have one language per URL (good for search); the app follows the visitor. */
 function localeFor(path: string, detected: Locale): Locale {
 	if (path === '/en' || path.startsWith('/en/')) return 'en';
-	if (path === '/' || path === '/cara-kerja') return 'id';
+	if (path === '/' || path === '/id' || path.startsWith('/id/') || path === '/cara-kerja') return 'id';
 	return detected;
 }
 
@@ -24,7 +24,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const path = event.url.pathname;
 	// Auto-translate by location for people, never for crawlers (they index each URL as-is).
 	if (path === '/' && !cookie && detected === 'en' && event.request.method === 'GET' && !isBot(event.request.headers.get('user-agent')))
-		redirect(307, '/en');
+		redirect(308, '/en');
 	const locale = localeFor(path, detected);
 	event.locals.locale = locale;
 	const response = await resolve(event, {
@@ -39,8 +39,13 @@ export const handle: Handle = async ({ event, resolve }) => {
 	response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 	if (event.url.protocol === 'https:')
 		response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
-	if (event.url.pathname.startsWith('/api/') || event.url.pathname.startsWith('/auth/')) {
+	const privatePath = ['/app', '/auth', '/api'].some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+	if (privatePath) {
 		response.headers.set('Cache-Control', 'no-store');
+	}
+	// Private, session and error responses are never indexed, even if a page omits its meta tag.
+	if (privatePath || response.status >= 400) {
+		response.headers.set('X-Robots-Tag', 'noindex, nofollow');
 	}
 	return response;
 };

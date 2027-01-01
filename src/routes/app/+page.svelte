@@ -5,8 +5,7 @@
 
 <svelte:head>
 	<title>TOT · {t('Pilih Prioritas')}</title>
-	<meta name="robots" content="noindex" />
-	<link rel="canonical" href="/" />
+	<meta name="robots" content="noindex, nofollow" />
 </svelte:head>
 
 <App />

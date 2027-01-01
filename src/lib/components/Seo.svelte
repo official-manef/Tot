@@ -34,7 +34,7 @@
 	<link rel="alternate" hreflang="id" href={base + alternates.id} />
 	<link rel="alternate" hreflang="en" href={base + alternates.en} />
 	<link rel="alternate" hreflang="x-default" href={base + alternates.id} />
-	<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1" />
+	<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
 	<meta property="og:type" content={type} />
 	<meta property="og:site_name" content={locale === 'en' ? 'Pick Priorities' : 'Pilih Prioritas'} />
 	<meta property="og:title" content={title} />

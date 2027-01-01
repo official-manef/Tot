@@ -21,6 +21,7 @@ test('offline shell is restricted to app navigations and guest data', () => {
 	expect(offlineRoute('/app', false)).toBeNull();
 	expect(offlineRoute('/app/__data.json', false)).toBe('data');
 	expect(offlineRoute('/', true)).toBe('home');
+	expect(offlineRoute('/id', true)).toBe('home');
 	expect(offlineRoute('/en', true)).toBe('home');
 	for (const route of ['/application','/auth/token','/api/tasks','/app/other','/auth/login']) {
 		expect(offlineRoute(route, true)).toBeNull();

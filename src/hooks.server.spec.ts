@@ -29,7 +29,7 @@ function makeEvent(input: {
 	} as unknown as RequestEvent;
 }
 
-async function invoke(input: Parameters<typeof makeEvent>[0]) {
+async function invoke(input: Parameters<typeof makeEvent>[0] & { resolveStatus?: number }) {
 	const event = makeEvent(input);
 	try {
 		const response = await handle({
@@ -39,7 +39,7 @@ async function invoke(input: Parameters<typeof makeEvent>[0]) {
 					? ((await opts.transformPageChunk({ html: '<html lang="%app.locale%">', done: true })) ?? '')
 					: '<html>';
 				return new Response(html, {
-					status: 200,
+					status: input.resolveStatus ?? 200,
 					headers: { 'content-type': 'text/html' }
 				});
 			}
@@ -104,7 +104,7 @@ test('x-vercel-ip-country takes precedence over cf-ipcountry when both are prese
 			'user-agent': BROWSER_UA
 		}
 	});
-	expect(vercelUs.redirect).toMatchObject({ status: 307, location: '/en' });
+	expect(vercelUs.redirect).toMatchObject({ status: 308, location: '/en' });
 	expect(vercelUs.response).toBeNull();
 });
 
@@ -117,7 +117,7 @@ test('cf-ipcountry US with Accept-Language en-US and a non-bot UA redirects / to
 			'user-agent': BROWSER_UA
 		}
 	});
-	expect(result.redirect).toMatchObject({ status: 307, location: '/en' });
+	expect(result.redirect).toMatchObject({ status: 308, location: '/en' });
 	expect(result.response).toBeNull();
 });
 
@@ -143,7 +143,7 @@ test('cf-ipcountry XX and T1 fall back to Accept-Language instead of forcing Eng
 				'user-agent': BROWSER_UA
 			}
 		});
-		expect(enVisitor.redirect).toMatchObject({ status: 307, location: '/en' });
+		expect(enVisitor.redirect).toMatchObject({ status: 308, location: '/en' });
 	}
 });
 
@@ -159,6 +159,17 @@ test('Googlebot with cf-ipcountry US is never redirected from /', async () => {
 	expect(result.redirect).toBeNull();
 	expect(result.response?.status).toBe(200);
 	expect(result.event.locals.locale).toBe('id');
+});
+
+test('/id is always Indonesian even for an English visitor', async () => {
+	const result = await invoke({
+		path: '/id',
+		headers: { 'cf-ipcountry': 'US', 'accept-language': 'en-US', 'user-agent': BROWSER_UA }
+	});
+	expect(result.redirect).toBeNull();
+	expect(result.response?.status).toBe(200);
+	expect(result.event.locals.locale).toBe('id');
+	expect(await result.response!.text()).toContain('lang="id"');
 });
 
 test('/auth/token and /api/health get Cache-Control no-store plus security headers', async () => {
@@ -178,6 +189,21 @@ test('/auth/token and /api/health get Cache-Control no-store plus security heade
 		expect(headers.get('x-request-id')).toMatch(
 			/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 		);
+	}
+});
+
+test('private and error responses carry X-Robots-Tag noindex, nofollow', async () => {
+	for (const path of ['/app', '/app/anything', '/auth/token', '/api/health']) {
+		const result = await invoke({ path, headers: { 'user-agent': BROWSER_UA } });
+		expect(result.response!.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+	}
+	const notFound = await invoke({ path: '/missing', headers: { 'user-agent': BROWSER_UA }, resolveStatus: 404 });
+	expect(notFound.response!.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+	const failed = await invoke({ path: '/', headers: { 'user-agent': BROWSER_UA }, resolveStatus: 500 });
+	expect(failed.response!.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+	for (const path of ['/', '/en', '/cara-kerja', '/en/how-it-works', '/robots.txt', '/sitemap.xml']) {
+		const result = await invoke({ path, headers: { 'user-agent': GOOGLEBOT_UA } });
+		expect(result.response!.headers.get('x-robots-tag')).toBeNull();
 	}
 });
 

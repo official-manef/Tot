@@ -1,7 +1,8 @@
 <script lang="ts">
 	import type { Locale } from '#lib/i18n/locale.ts';
-	import { HOME_PATH, HOW_PATH } from '#lib/seo/copy.ts';
-	import { BRAND, origin, PUBLISHER } from '#lib/seo/site.ts';
+	import { HOME_PATH, HOW_PATH, HOW_SEO } from '#lib/seo/copy.ts';
+	import { howJsonLd } from '#lib/seo/jsonld.ts';
+	import { origin } from '#lib/seo/site.ts';
 	import Seo from './Seo.svelte';
 
 	let { locale }: { locale: Locale } = $props();
@@ -9,9 +10,6 @@
 
 	const COPY = {
 		id: {
-			title: 'Cara kerja Pilih Prioritas: model Bayesian Bradley–Terry–Davidson',
-			description:
-				'Penjelasan matematika di balik Pilih Prioritas: perbandingan berpasangan Bayesian, pemilihan pertanyaan berbasis informasi, checkpoint konsistensi, dan aturan Pomodoro serta jeda.',
 			h1: 'Cara kerja Pilih Prioritas',
 			summary:
 				'Ringkasnya: setiap jawaban “ini atau itu” menjadi data untuk model statistik. Model itu menghitung skor prioritas tiap item dan seberapa yakin skornya, memilih pertanyaan berikutnya yang paling informatif, lalu memakai urutan akhir untuk menyusun blok fokus.',
@@ -49,9 +47,6 @@
 			]
 		},
 		en: {
-			title: 'How Pick Priorities works: a Bayesian Bradley–Terry–Davidson model',
-			description:
-				'The maths behind Pick Priorities: Bayesian pairwise comparison, information-based question selection, consistency checkpoints, and Pomodoro and break rules.',
 			h1: 'How Pick Priorities works',
 			summary:
 				'In short: every “this or that” answer becomes data for a statistical model. The model computes a priority score for each item and how certain it is, chooses the most informative next question, then uses the final order to plan focus blocks.',
@@ -91,31 +86,11 @@
 	} as const;
 
 	const c = $derived(COPY[locale]);
-	const jsonld = $derived([
-		{
-			'@context': 'https://schema.org',
-			'@type': 'TechArticle',
-			headline: c.h1,
-			description: c.description,
-			inLanguage: locale,
-			url: base + HOW_PATH[locale],
-			about: ['Pairwise comparison', 'Bradley–Terry model', 'Prioritization', 'Pomodoro Technique'],
-			author: { '@type': 'Organization', name: PUBLISHER.name, url: PUBLISHER.url },
-			publisher: { '@type': 'Organization', name: PUBLISHER.name, url: PUBLISHER.url },
-			isPartOf: { '@type': 'WebApplication', name: BRAND[locale], url: base + HOME_PATH[locale] }
-		},
-		{
-			'@context': 'https://schema.org',
-			'@type': 'BreadcrumbList',
-			itemListElement: [
-				{ '@type': 'ListItem', position: 1, name: BRAND[locale], item: base + HOME_PATH[locale] },
-				{ '@type': 'ListItem', position: 2, name: c.h1, item: base + HOW_PATH[locale] }
-			]
-		}
-	]);
+	const seo = $derived(HOW_SEO[locale]);
+	const jsonld = $derived(howJsonLd(locale, base, { h1: c.h1, description: seo.description }));
 </script>
 
-<Seo {locale} title={c.title} description={c.description} path={HOW_PATH[locale]} alternates={HOW_PATH} {jsonld} type="article" />
+<Seo {locale} title={seo.title} description={seo.description} path={HOW_PATH[locale]} alternates={HOW_PATH} {jsonld} type="article" />
 
 <main class="article">
 	<p><a href={HOME_PATH[locale]}>← {c.back}</a></p>
